@@ -4,6 +4,7 @@ import de.grabermusik.zifferblatt.model.AodStyle
 import de.grabermusik.zifferblatt.model.ArcKind
 import de.grabermusik.zifferblatt.model.ArcPos
 import de.grabermusik.zifferblatt.model.DigitalPos
+import de.grabermusik.zifferblatt.model.FaceStyle
 import de.grabermusik.zifferblatt.model.HourMode
 import de.grabermusik.zifferblatt.model.PhotoShape
 import de.grabermusik.zifferblatt.model.Design
@@ -35,16 +36,20 @@ object WffBuilder {
     )
 
     fun usesAnalog(d: Design): Boolean = d.analog
+    fun clockType(d: Design): String = if (d.style == FaceStyle.STANDARD) {
+        if (usesAnalog(d)) "ANALOG" else "DIGITAL"
+    } else StyleFaces.clockType(d)
     fun usesDigital(d: Design): Boolean = d.digital || !d.analog
     fun usesPhoto(d: Design): Boolean = d.photo != PhotoMode.OFF
 
     /** Fotos gibt es erst ab Formatversion 4 (Wear OS 6); sonst genügt Version 2. */
-    fun formatVersion(d: Design): Int = if (usesPhoto(d)) 4 else 2
+    fun formatVersion(d: Design): Int = if (d.style == FaceStyle.STANDARD && usesPhoto(d)) 4 else 2
 
     fun usesAodBackground(d: Design): Boolean = d.aodStyle != AodStyle.TIME_ONLY
 
     /** Namen der Bilder (ohne Endung), die das Dokument in res/drawable erwartet. */
     fun requiredImages(d: Design): List<String> {
+        if (d.style != FaceStyle.STANDARD) return StyleFaces.imageNames(d)
         val out = mutableListOf("preview", "bg")
         if (usesPhoto(d)) out += "photo_default"
         if (usesPhoto(d) && d.photoShape != PhotoShape.FULL) out += "photo_mask"
@@ -61,7 +66,7 @@ object WffBuilder {
 
     fun stringsXml(d: Design): String {
         val sb = StringBuilder("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
-        sb.append("  <string name=\"face_name\">").append(escape(d.name)).append("</string>\n")
+        sb.append("  <string name=\"face_name\">").append(escape(Geo.asciiName(d.name))).append("</string>\n")
         SlotPos.entries.forEach { pos ->
             sb.append("  <string name=\"slot_").append(pos.ordinal).append("\">Feld ")
                 .append(escape(pos.label)).append("</string>\n")
@@ -100,12 +105,13 @@ object WffBuilder {
 """
 
     fun build(d: Design): String {
+        if (d.style != FaceStyle.STANDARD) return StyleFaces.build(d)
         val sb = StringBuilder()
         val infoAmbient = if (d.aodStyle == AodStyle.FULL) 150 else 0
         sb.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n")
         sb.append("<WatchFace width=\"450\" height=\"450\">\n")
         sb.append("  <Metadata key=\"CLOCK_TYPE\" value=\"")
-            .append(if (usesAnalog(d)) "ANALOG" else "DIGITAL").append("\"/>\n")
+            .append(clockType(d)).append("\"/>\n")
         sb.append("  <Metadata key=\"PREVIEW_TIME\" value=\"10:08:32\"/>\n")
         if (usesPhoto(d)) {
             sb.append("  <UserConfigurations>\n")
@@ -247,7 +253,7 @@ object WffBuilder {
     }
 
     private fun font(d: Design, size: Int, color: Int, bold: Boolean): String =
-        "<Font family=\"${d.font.family}\" size=\"$size\" weight=\"${if (bold) "BOLD" else "NORMAL"}\" " +
+        "<Font ${Geo.fontAttrs(d.font, bold)} size=\"$size\" " +
             "slant=\"NORMAL\" color=\"${Geo.hex(color)}\">"
 
     /** Uhrzeit als gebogener Text am rechten oberen Rand. */
@@ -329,7 +335,7 @@ object WffBuilder {
         val size = Geo.digitalFontPx(d)
         val cy = Geo.digitalCenterY(d.digitalPos)
         val h = Math.round(size * 1.2f)
-        val font = "<Font family=\"${d.font.family}\" size=\"$size\" weight=\"${if (d.digitalBold) "BOLD" else "NORMAL"}\" " +
+        val font = "<Font ${Geo.fontAttrs(d.font, d.digitalBold)} size=\"$size\" " +
             "slant=\"NORMAL\" color=\"${Geo.hex(d.digitalColor)}\"/>"
         fun timeText(format: String, centerY: Int) {
             sb.append("      <TimeText format=\"$format\" hourFormat=\"${d.hourMode.wff}\" align=\"CENTER\" ")
@@ -429,7 +435,7 @@ object WffBuilder {
         sb.append("    </Group>\n")
     }
 
-    private fun roundComplication(sb: StringBuilder, d: Design, pos: SlotPos, ambientAlpha: Int) {
+    internal fun roundComplication(sb: StringBuilder, d: Design, pos: SlotPos, ambientAlpha: Int) {
         val size = Geo.SLOT_D
         val provider = defaultProviders[pos.ordinal % defaultProviders.size]
         val tint = Geo.hex(d.textColor)
@@ -589,13 +595,13 @@ object WffBuilder {
             sb.append("$indent  <Variant mode=\"AMBIENT\" target=\"alpha\" value=\"$ambientAlpha\"/>\n")
         }
         sb.append("$indent  <Text align=\"CENTER\" ellipsis=\"TRUE\">\n")
-        sb.append("$indent    <Font family=\"${d.font.family}\" size=\"$fontPx\" color=\"${Geo.hex(color)}\">\n")
+        sb.append("$indent    <Font ${Geo.fontAttrs(d.font, false)} size=\"$fontPx\" color=\"${Geo.hex(color)}\">\n")
         sb.append("$indent      <Template><![CDATA[$template]]>")
         params.forEach { sb.append("<Parameter expression=\"$it\"/>") }
         sb.append("</Template>\n")
         sb.append("$indent    </Font>\n$indent  </Text>\n$indent</PartText>\n")
     }
 
-    private fun escape(s: String): String =
+    internal fun escape(s: String): String =
         s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&apos;")
 }

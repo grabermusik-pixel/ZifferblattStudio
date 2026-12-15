@@ -33,6 +33,36 @@ object Presets {
 
     private fun arcs(tr: ArcKind, br: ArcKind, bl: ArcKind, tl: ArcKind) = listOf(tr, br, bl, tl)
 
+    private fun st(
+        id: String, name: String, style: FaceStyle, bg1: Long, bg2: Long, accent: Long,
+        text: Long = 0xFFFFFFFF, digits: Long = 0xFFFFFFFF, hand: Long = 0xFFFFFFFF, second: Long = 0xFFFF3B30,
+    ) = Design(
+        id = id, name = name, style = style, bg1 = bg1.toInt(), bg2 = bg2.toInt(), accent = accent.toInt(),
+        textColor = text.toInt(), digitalColor = digits.toInt(), handColor = hand.toInt(), secondColor = second.toInt(),
+    )
+
+    /** Fertige Stile mit eigenem Aufbau (animiert, Farben frei änderbar). */
+    val styles: List<Design> = listOf(
+        st("s1", "Lichtkeil", FaceStyle.LICHTKEIL, 0xFF0A1220, 0xFF000000, 0xFF2F7BFF),
+        st("s2", "Speichen", FaceStyle.SPEICHEN, 0xFF050505, 0xFF1A1A1A, 0xFFFF3B30),
+        st("s3", "Retro Einzeiger", FaceStyle.RETRO, 0xFFE9E4DF, 0xFFBDB6AF, 0xFFE0603A, text = 0xFF1A1A1A, hand = 0xFF111111, second = 0xFFE0603A),
+        st("s4", "Aquarell", FaceStyle.AQUARELL, 0xFF2B3A55, 0xFFE8A898, 0xFFB08A3C),
+        st("s5", "Triade", FaceStyle.TRIADE, 0xFF2E2E2E, 0xFFE8E8E8, 0xFF707070),
+        st("s6", "Schallplatte", FaceStyle.SCHALLPLATTE, 0xFF000000, 0xFFEDEDED, 0xFFFFFFFF, second = 0xFFE53935),
+        st("s7", "Wirbel", FaceStyle.WIRBEL, 0xFF000000, 0xFF1C1C1C, 0xFFFFFFFF, text = 0xFF9E9E9E),
+        st("s8", "Spirale", FaceStyle.SPIRALE, 0xFF555555, 0xFFE2E2E2, 0xFFFFFFFF, text = 0xFF111111),
+        st("s9", "Vier Felder", FaceStyle.VIER_FELDER, 0xFF000000, 0xFF1E1408, 0xFFFF9E80, digits = 0xFFF5F0E6, second = 0xFFD7E89A),
+        st("s10", "Umriss", FaceStyle.UMRISS, 0xFF050505, 0xFF000000, 0xFFFF3B30, second = 0xFFFF3B30),
+        st("s11", "LCD-Anzeige", FaceStyle.LCD, 0xFF161B21, 0xFFC9CCB9, 0xFF5FA8E8, text = 0xFF22261F),
+        st("s12", "Ringe", FaceStyle.RINGE, 0xFF061214, 0xFF0D2A2C, 0xFF5B8FC7, hand = 0xFFA8F0D8, second = 0xFF7A2550),
+        st("s13", "Streifen", FaceStyle.STREIFEN, 0xFF000000, 0xFF111111, 0xFF8FA9CC, text = 0xFFFFFFFF, hand = 0xFFF2F2F2),
+        st("s14", "Anzeigetafel", FaceStyle.ANZEIGETAFEL, 0xFF020602, 0xFF000000, 0xFF39FF6A),
+        st("s15", "Tortenstück", FaceStyle.TORTE, 0xFF000000, 0xFF000000, 0xFF5FE3C0, text = 0xFFB8F5E4, digits = 0xFF5FE3C0, second = 0xFF5FE3C0),
+        st("s16", "Gleitend", FaceStyle.GLEITEND, 0xFF02060A, 0xFF000000, 0xFF35B8FF, text = 0xFF9FD8FF),
+        st("s17", "Punktmatrix", FaceStyle.PUNKTMATRIX, 0xFF000000, 0xFF000000, 0xFFFFFFFF),
+        st("s18", "Finsternis", FaceStyle.FINSTERNIS, 0xFF2F4030, 0xFFD9D2B0, 0xFFFFFFFF, text = 0xFFF2F2F2, second = 0xFF111111),
+    )
+
     /** Vorlagen als Startpunkt; id/name werden beim Anlegen ersetzt. */
     val all: List<Design> = listOf(
         Design(

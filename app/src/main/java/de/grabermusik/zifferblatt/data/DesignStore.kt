@@ -11,6 +11,7 @@ import de.grabermusik.zifferblatt.model.Design
 import de.grabermusik.zifferblatt.model.DigitalFormat
 import de.grabermusik.zifferblatt.model.DigitalPos
 import de.grabermusik.zifferblatt.model.DigitalSize
+import de.grabermusik.zifferblatt.model.FaceStyle
 import de.grabermusik.zifferblatt.model.FontStyle
 import de.grabermusik.zifferblatt.model.HandStyle
 import de.grabermusik.zifferblatt.model.HourMode
@@ -54,7 +55,7 @@ class DesignStore(context: Context) {
         enumValues<E>().firstOrNull { it.name == optString(key) } ?: default
 
     private fun toJson(d: Design): JSONObject = JSONObject().apply {
-        put("id", d.id); put("name", d.name)
+        put("id", d.id); put("name", d.name); put("style", d.style.name); put("motion", d.motion)
         put("bgStyle", d.bgStyle.name); put("bg1", d.bg1); put("bg2", d.bg2)
         put("photo", d.photo.name); put("photoDim", d.photoDim.name); put("photoShape", d.photoShape.name)
         put("innerTrack", d.innerTrack); put("rainbow", d.rainbow); put("digitalBox", d.digitalBox)
@@ -84,6 +85,7 @@ class DesignStore(context: Context) {
             SlotKind.entries.firstOrNull { it.name == name } ?: SlotKind.EMPTY
         }
         return def.copy(
+            style = o.en("style", def.style), motion = o.optBoolean("motion", true),
             bgStyle = o.en("bgStyle", def.bgStyle), bg1 = o.optInt("bg1", def.bg1), bg2 = o.optInt("bg2", def.bg2),
             photo = o.en("photo", def.photo), photoDim = o.en("photoDim", def.photoDim),
             photoShape = o.en("photoShape", def.photoShape), innerTrack = o.optBoolean("innerTrack"),

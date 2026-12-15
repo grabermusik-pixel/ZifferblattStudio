@@ -10,6 +10,7 @@ import de.grabermusik.zifferblatt.model.Design
 import de.grabermusik.zifferblatt.model.DigitalFormat
 import de.grabermusik.zifferblatt.model.DigitalPos
 import de.grabermusik.zifferblatt.model.DigitalSize
+import de.grabermusik.zifferblatt.model.FaceStyle
 import de.grabermusik.zifferblatt.model.FontStyle
 import de.grabermusik.zifferblatt.model.HandStyle
 import de.grabermusik.zifferblatt.model.HourMode
@@ -64,7 +65,32 @@ object EditorSpec {
         return ChoiceItem(key, title, values.map(label), { get(it).ordinal }, { d, i -> set(d, values[i]) })
     }
 
+    private val styleChoice = ChoiceItem(
+        "style", "Stil", FaceStyle.entries.map { it.label }, { it.style.ordinal }, { d, i -> d.copy(style = FaceStyle.entries[i]) },
+    )
+
+    /** Einstellungen für fertige Stile: Aufbau fest, Farben, Schrift und Bewegung frei. */
+    val styleItems: List<EditorItem> = listOf(
+        HeaderItem("Stil"),
+        styleChoice,
+        ToggleItem("Flüssige Animation", { it.motion }, { d, v -> d.copy(motion = v) }),
+        HeaderItem("Farben"),
+        ColorItem("bg1", "Hintergrund 1", { it.bg1 }, { d, v -> d.copy(bg1 = v) }),
+        ColorItem("bg2", "Hintergrund 2", { it.bg2 }, { d, v -> d.copy(bg2 = v) }),
+        ColorItem("accent", "Akzent", { it.accent }, { d, v -> d.copy(accent = v) }),
+        ColorItem("digitalColor", "Ziffern", { it.digitalColor }, { d, v -> d.copy(digitalColor = v) }),
+        ColorItem("textColor", "Text", { it.textColor }, { d, v -> d.copy(textColor = v) }),
+        ColorItem("handColor", "Zeiger / Fläche", { it.handColor }, { d, v -> d.copy(handColor = v) }),
+        ColorItem("secondColor", "Sekunde / Zweitfarbe", { it.secondColor }, { d, v -> d.copy(secondColor = v) }),
+        HeaderItem("Zeit"),
+        ChoiceItem("hourMode", "12/24 Stunden", HourMode.entries.map { it.label }, { it.hourMode.ordinal }, { d, i -> d.copy(hourMode = HourMode.entries[i]) }),
+    )
+
+    fun itemsFor(d: Design): List<EditorItem> = if (d.style == FaceStyle.STANDARD) items else styleItems
+
     val items: List<EditorItem> = buildList {
+        add(HeaderItem("Stil"))
+        add(styleChoice)
         add(HeaderItem("Hintergrund"))
         add(choice<BgStyle>("bgStyle", "Stil", { it.label }, { it.bgStyle }, { d, v -> d.copy(bgStyle = v) }))
         add(ColorItem("bg1", "Farbe 1", { it.bg1 }, { d, v -> d.copy(bg1 = v) }))
@@ -142,6 +168,6 @@ object EditorSpec {
         add(choice<AodStyle>("aodStyle", "Anzeige im Ruhemodus", { it.label }, { it.aodStyle }, { d, v -> d.copy(aodStyle = v) }))
     }
 
-    fun choice(key: String): ChoiceItem? = items.filterIsInstance<ChoiceItem>().firstOrNull { it.key == key }
-    fun color(key: String): ColorItem? = items.filterIsInstance<ColorItem>().firstOrNull { it.key == key }
+    fun choice(key: String): ChoiceItem? = (styleItems + items).filterIsInstance<ChoiceItem>().firstOrNull { it.key == key }
+    fun color(key: String): ColorItem? = (styleItems + items).filterIsInstance<ColorItem>().firstOrNull { it.key == key }
 }

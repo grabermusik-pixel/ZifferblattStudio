@@ -53,10 +53,27 @@ enum class DigitalFormat(val label: String) {
     HM("Stunden:Minuten"), HMS("Mit Sekunden"), STACKED("Gestapelt")
 }
 
-enum class FontStyle(val label: String, val family: String) {
-    SANS("Standard", "SYNC_TO_DEVICE"), LIGHT("Dünn", "sans-serif-light"),
-    CONDENSED("Schmal", "sans-serif-condensed"), SERIF("Serifen", "serif"),
-    MONO("Schreibmaschine", "monospace"), BLACK("Extra fett", "sans-serif-black")
+/** [family] ist der Android-Name für die Vorschau, die wff-Werte gehen ins Zifferblatt. */
+enum class FontStyle(
+    val label: String, val family: String,
+    val wffFamily: String = "SYNC_TO_DEVICE", val wffWeight: String = "NORMAL", val wffWidth: String = "NORMAL",
+) {
+    SANS("Standard", "sans-serif"),
+    LIGHT("Dünn", "sans-serif-light", wffWeight = "LIGHT"),
+    CONDENSED("Schmal", "sans-serif-condensed", wffWidth = "CONDENSED"),
+    SERIF("Serifen", "serif", wffFamily = "serif"),
+    MONO("Schreibmaschine", "monospace", wffFamily = "monospace"),
+    BLACK("Extra fett", "sans-serif-black", wffWeight = "BLACK"),
+}
+
+/** Fertige Gestaltungsstile mit eigenem Aufbau; STANDARD ist der frei kombinierbare Baukasten. */
+enum class FaceStyle(val label: String) {
+    STANDARD("Baukasten (alles frei)"),
+    LICHTKEIL("Lichtkeil"), SPEICHEN("Speichen"), RETRO("Retro Einzeiger"), AQUARELL("Aquarell"),
+    TRIADE("Triade"), SCHALLPLATTE("Schallplatte"), WIRBEL("Wirbel"), SPIRALE("Spirale"),
+    VIER_FELDER("Vier Felder"), UMRISS("Umriss"), LCD("LCD-Anzeige"), RINGE("Ringe"),
+    STREIFEN("Streifen"), ANZEIGETAFEL("Anzeigetafel"), TORTE("Tortenstück"), GLEITEND("Gleitend"),
+    PUNKTMATRIX("Punktmatrix"), FINSTERNIS("Finsternis"),
 }
 
 enum class HourMode(val label: String, val wff: String) {
@@ -119,6 +136,9 @@ enum class AodStyle(val label: String) {
 data class Design(
     val id: String,
     val name: String,
+    val style: FaceStyle = FaceStyle.STANDARD,
+    /** Flüssige Animationen; aus = Bewegung im Sekundentakt (spart Akku). */
+    val motion: Boolean = true,
     // Hintergrund
     val bgStyle: BgStyle = BgStyle.SOLID,
     val bg1: Int = 0xFF101418.toInt(),
@@ -273,4 +293,10 @@ object Geo {
     }
 
     fun hex(color: Int): String = "#" + String.format("%08X", color)
+
+    /** Font-Attribute für das Zifferblatt. */
+    fun fontAttrs(font: FontStyle, bold: Boolean): String {
+        val weight = if (bold) "BOLD" else font.wffWeight
+        return "family=\"${font.wffFamily}\" weight=\"$weight\" width=\"${font.wffWidth}\""
+    }
 }

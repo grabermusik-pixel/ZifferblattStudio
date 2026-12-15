@@ -88,6 +88,7 @@ private fun DesignRow(design: Design, secondary: String?, onClick: () -> Unit) {
 }
 
 private fun describe(d: Design): String {
+    if (d.style != de.grabermusik.zifferblatt.model.FaceStyle.STANDARD) return "Stil: " + d.style.label
     val type = when {
         d.analog && d.digital -> "Analog + Digital"
         d.analog -> "Analog"
@@ -106,7 +107,7 @@ fun HomeScreen(vm: StudioViewModel, onTemplates: () -> Unit, onOpen: () -> Unit)
             Button(
                 onClick = onTemplates,
                 modifier = Modifier.fillMaxWidth(),
-                secondaryLabel = { Text("${Presets.all.size} Startpunkte") },
+                secondaryLabel = { Text("${Presets.styles.size + Presets.all.size} Startpunkte") },
                 label = { Text("Neu aus Vorlage") },
             )
         }
@@ -137,7 +138,15 @@ fun HomeScreen(vm: StudioViewModel, onTemplates: () -> Unit, onOpen: () -> Unit)
 @Composable
 fun TemplatesScreen(vm: StudioViewModel, onCreated: () -> Unit) {
     ListScreen {
-        item { ListHeader { Text("Vorlage wählen") } }
+        item { ListHeader { Text("Stile (animiert)") } }
+        items(Presets.styles.size) { i ->
+            val p = Presets.styles[i]
+            DesignRow(p, p.style.label) {
+                vm.createFrom(p)
+                onCreated()
+            }
+        }
+        item { ListHeader { Text("Baukasten-Vorlagen") } }
         items(Presets.all.size) { i ->
             val p = Presets.all[i]
             DesignRow(p, describe(p)) {
@@ -189,8 +198,9 @@ fun EditorScreen(
         item {
             Button(onClick = { applyNow() }, modifier = Modifier.fillMaxWidth(), label = { Text("Auf Uhr anwenden") })
         }
-        items(EditorSpec.items.size) { i ->
-            when (val item = EditorSpec.items[i]) {
+        val editorItems = EditorSpec.itemsFor(design)
+        items(editorItems.size) { i ->
+            when (val item = editorItems[i]) {
                 is HeaderItem -> ListHeader { Text(item.title) }
                 is ToggleItem -> SwitchButton(
                     checked = item.get(design),

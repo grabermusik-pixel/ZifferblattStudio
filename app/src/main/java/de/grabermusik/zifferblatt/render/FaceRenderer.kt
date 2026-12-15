@@ -15,6 +15,7 @@ import de.grabermusik.zifferblatt.model.AodStyle
 import de.grabermusik.zifferblatt.model.ArcKind
 import de.grabermusik.zifferblatt.model.ArcPos
 import de.grabermusik.zifferblatt.model.DigitalPos
+import de.grabermusik.zifferblatt.model.FaceStyle
 import de.grabermusik.zifferblatt.model.PhotoShape
 import de.grabermusik.zifferblatt.model.Bezel
 import de.grabermusik.zifferblatt.model.BgStyle
@@ -31,6 +32,7 @@ import de.grabermusik.zifferblatt.model.SecondMode
 import de.grabermusik.zifferblatt.model.SlotFrame
 import de.grabermusik.zifferblatt.model.SlotKind
 import de.grabermusik.zifferblatt.model.SlotPos
+import de.grabermusik.zifferblatt.wff.StyleFaces
 import de.grabermusik.zifferblatt.wff.WffBuilder
 import java.io.ByteArrayOutputStream
 import kotlin.math.cos
@@ -514,6 +516,7 @@ object FaceRenderer {
 
     /** Alle Bilder (Name ohne Endung -> PNG), die [WffBuilder.build] für dieses Design erwartet. */
     fun packageImages(d: Design): Map<String, ByteArray> {
+        if (d.style != FaceStyle.STANDARD) return StyleFaces.packageImages(d)
         val out = LinkedHashMap<String, ByteArray>()
         WffBuilder.requiredImages(d).forEach { name ->
             val b = when (name) {
@@ -546,7 +549,10 @@ object FaceRenderer {
     // ------------------------------------------------------------ Vorschau
 
     /** Komplettes Zifferblatt um 10:08:32 mit Beispielwerten. */
-    fun preview(d: Design, ambient: Boolean, sizePx: Int): Bitmap = bitmap(sizePx, sizePx) { c ->
+    fun preview(d: Design, ambient: Boolean, sizePx: Int): Bitmap =
+        if (d.style != FaceStyle.STANDARD) StyleFaces.preview(d, ambient, sizePx) else standardPreview(d, ambient, sizePx)
+
+    private fun standardPreview(d: Design, ambient: Boolean, sizePx: Int): Bitmap = bitmap(sizePx, sizePx) { c ->
         c.scale(sizePx / S.toFloat(), sizePx / S.toFloat())
         c.clipPath(Path().apply { addCircle(C, C, C, Path.Direction.CW) })
         drawBackground(c, d, ambient, withPattern = !d.animTilt, withPhotoFrame = true)
