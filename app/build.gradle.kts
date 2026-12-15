@@ -60,7 +60,7 @@ dependencies {
     // Zifferblatt auf der Uhr installieren
     implementation("androidx.wear.watchfacepush:watchfacepush:1.0.0")
     // Paket prüfen (liefert das Token für die Installation)
-    implementation("com.google.android.wearable.watchface.validator:validator-push-android:1.0.0-alpha10") {
+    implementation("com.google.android.wearable.watchface.validator:validator-push-android:1.0.0-alpha09") {
         exclude(group = "com.google.guava", module = "listenablefuture")
     }
     // Paket signieren
