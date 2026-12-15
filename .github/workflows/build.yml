@@ -26,9 +26,14 @@ jobs:
         with:
           name: ZifferblattStudio
           path: ZifferblattStudio.apk
+      # Immer dieselbe Adresse: .../releases/download/aktuell/ZifferblattStudio.apk
       - name: Release mit Download-Link
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: Zifferblatt Studio (Build ${{ github.run_number }})
-          files: ZifferblattStudio.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete aktuell --cleanup-tag --yes || true
+          sleep 3
+          gh release create aktuell ZifferblattStudio.apk \
+            --target "$GITHUB_SHA" \
+            --title "Zifferblatt Studio – Build $GITHUB_RUN_NUMBER" \
+            --notes "Automatisch gebaut aus ${GITHUB_SHA::7}."
