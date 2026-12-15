@@ -1,0 +1,2 @@
+-keep class com.android.developers.androidify.watchface.creator.PackPackage { native <methods>; }
+-keep class com.android.developers.androidify.watchface.creator.PackPackage$Resource { *; }

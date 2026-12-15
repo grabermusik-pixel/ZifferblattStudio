@@ -1,0 +1,194 @@
+package de.grabermusik.zifferblatt.model
+
+import kotlin.random.Random
+
+/** Benannte Farben für die Farbauswahl auf der Uhr. */
+object Palette {
+    val colors: List<Pair<String, Int>> = listOf(
+        "Weiß" to 0xFFFFFFFF, "Hellgrau" to 0xFFB0BEC5, "Grau" to 0xFF607D8B, "Anthrazit" to 0xFF263238,
+        "Schwarz" to 0xFF000000, "Nachtblau" to 0xFF0D1B2A, "Marine" to 0xFF1A237E, "Blau" to 0xFF2979FF,
+        "Himmelblau" to 0xFF40C4FF, "Türkis" to 0xFF1DE9B6, "Petrol" to 0xFF00695C, "Grün" to 0xFF00C853,
+        "Limette" to 0xFFC6FF00, "Oliv" to 0xFF556B2F, "Gelb" to 0xFFFFEA00, "Gold" to 0xFFFFC107,
+        "Orange" to 0xFFFF9100, "Kupfer" to 0xFFB87333, "Rot" to 0xFFFF1744, "Weinrot" to 0xFF7B1E3A,
+        "Pink" to 0xFFFF4081, "Magenta" to 0xFFD500F9, "Violett" to 0xFF7C4DFF, "Aubergine" to 0xFF311B92,
+        "Creme" to 0xFFFFF3E0, "Sand" to 0xFFD7CCC8, "Braun" to 0xFF4E342E, "Mint" to 0xFFB9F6CA,
+    ).map { it.first to it.second.toInt() }
+
+    fun nameOf(color: Int): String = colors.firstOrNull { it.second == color }?.first ?: Geo.hex(color)
+
+    private fun c(name: String): Int = colors.first { it.first == name }.second
+
+    val white = c("Weiß")
+    val black = c("Schwarz")
+}
+
+object Presets {
+
+    private fun slots(vararg pairs: Pair<SlotPos, SlotKind>): List<SlotKind> {
+        val map = pairs.toMap()
+        return SlotPos.entries.map { map[it] ?: SlotKind.EMPTY }
+    }
+
+    private fun col(name: String): Int = Palette.colors.first { it.first == name }.second
+
+    /** Vorlagen als Startpunkt; id/name werden beim Anlegen ersetzt. */
+    val all: List<Design> = listOf(
+        Design(
+            id = "p1", name = "Klassik",
+            bgStyle = BgStyle.RADIAL, bg1 = col("Anthrazit"), bg2 = col("Schwarz"),
+            indexStyle = IndexStyle.MIXED, bezel = Bezel.RING,
+            handStyle = HandStyle.CLASSIC, secondColor = col("Rot"), accent = col("Rot"),
+            slots = slots(SlotPos.BOTTOM to SlotKind.DATE), aodStyle = AodStyle.TIME_INDEX,
+        ),
+        Design(
+            id = "p2", name = "Minimal",
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), indexStyle = IndexStyle.DOTS,
+            handStyle = HandStyle.NEEDLE, secondMode = SecondMode.OFF, centerCap = false,
+            aodStyle = AodStyle.TIME_ONLY,
+        ),
+        Design(
+            id = "p3", name = "Sport Digital",
+            bgStyle = BgStyle.LINEAR, bg1 = col("Nachtblau"), bg2 = col("Schwarz"),
+            analog = false, digital = true, digitalSize = DigitalSize.L, font = FontStyle.CONDENSED,
+            digitalBold = true, digitalColor = col("Limette"), indexStyle = IndexStyle.NONE,
+            accent = col("Limette"), slotFrame = SlotFrame.OUTLINE,
+            slots = slots(
+                SlotPos.TOP_LEFT to SlotKind.HEART, SlotPos.TOP_RIGHT to SlotKind.STEPS,
+                SlotPos.BOTTOM_LEFT to SlotKind.BATTERY, SlotPos.BOTTOM_RIGHT to SlotKind.COMPLICATION,
+            ),
+            lineBottom = LineKind.DATE_SHORT, animSecondsArc = true,
+        ),
+        Design(
+            id = "p4", name = "Neon",
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), pattern = Pattern.RINGS,
+            analog = false, digital = true, digitalFormat = DigitalFormat.STACKED, digitalSize = DigitalSize.XL,
+            font = FontStyle.BLACK, digitalColor = col("Magenta"), accent = col("Türkis"),
+            indexStyle = IndexStyle.NONE, animPulse = true, animOrbit = true, aodStyle = AodStyle.TIME_ONLY,
+        ),
+        Design(
+            id = "p5", name = "Hybrid",
+            bgStyle = BgStyle.RADIAL, bg1 = col("Marine"), bg2 = col("Schwarz"),
+            indexStyle = IndexStyle.TICKS_60, handStyle = HandStyle.MODERN,
+            digital = true, digitalPos = DigitalPos.BOTTOM, digitalSize = DigitalSize.S,
+            accent = col("Himmelblau"), secondColor = col("Orange"),
+            slots = slots(SlotPos.TOP to SlotKind.COMPLICATION, SlotPos.LEFT to SlotKind.STEPS, SlotPos.RIGHT to SlotKind.BATTERY),
+        ),
+        Design(
+            id = "p6", name = "Cockpit",
+            bgStyle = BgStyle.SOLID, bg1 = col("Anthrazit"), pattern = Pattern.GRID, bezel = Bezel.TRACK,
+            indexStyle = IndexStyle.NUM_12, handStyle = HandStyle.SWORD, handColor = col("Creme"),
+            indexColor = col("Creme"), secondColor = col("Orange"), accent = col("Orange"),
+            slotFrame = SlotFrame.FILLED,
+            slots = slots(
+                SlotPos.TOP to SlotKind.WEATHER, SlotPos.LEFT to SlotKind.HEART,
+                SlotPos.RIGHT to SlotKind.DATE, SlotPos.BOTTOM to SlotKind.COMPLICATION,
+            ),
+            aodStyle = AodStyle.FULL,
+        ),
+        Design(
+            id = "p7", name = "Römer",
+            bgStyle = BgStyle.RADIAL, bg1 = col("Creme"), bg2 = col("Sand"), bezel = Bezel.DOUBLE,
+            indexStyle = IndexStyle.ROMAN, indexColor = col("Braun"), handStyle = HandStyle.SKELETON,
+            handColor = col("Braun"), secondColor = col("Weinrot"), accent = col("Weinrot"),
+            textColor = col("Braun"), font = FontStyle.SERIF, lineBottom = LineKind.DATE_LONG,
+        ),
+        Design(
+            id = "p8", name = "Sternenhimmel",
+            bgStyle = BgStyle.LINEAR, bg1 = col("Aubergine"), bg2 = col("Nachtblau"), pattern = Pattern.STARS,
+            indexStyle = IndexStyle.NUM_4, handStyle = HandStyle.ARROW, secondColor = col("Gold"),
+            accent = col("Gold"), animTilt = true, lineTop = LineKind.WEATHER,
+            slots = slots(SlotPos.BOTTOM to SlotKind.DATE),
+        ),
+        Design(
+            id = "p9", name = "Info-Zentrale",
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), analog = false, digital = true,
+            digitalSize = DigitalSize.M, font = FontStyle.MONO, indexStyle = IndexStyle.NONE,
+            accent = col("Grün"), slotFrame = SlotFrame.OUTLINE,
+            slots = SlotPos.entries.map {
+                when (it) {
+                    SlotPos.TOP -> SlotKind.COMPLICATION
+                    SlotPos.TOP_RIGHT -> SlotKind.STEPS
+                    SlotPos.BOTTOM_RIGHT -> SlotKind.BATTERY
+                    SlotPos.BOTTOM -> SlotKind.COMPLICATION
+                    SlotPos.BOTTOM_LEFT -> SlotKind.HEART
+                    SlotPos.TOP_LEFT -> SlotKind.WEATHER
+                    else -> SlotKind.EMPTY
+                }
+            },
+            lineTop = LineKind.DATE_SHORT, lineBottom = LineKind.COMPLICATION, aodStyle = AodStyle.FULL,
+        ),
+        Design(
+            id = "p11", name = "Foto",
+            photo = PhotoMode.MULTI, photoDim = PhotoDim.LIGHT,
+            bgStyle = BgStyle.LINEAR, bg1 = col("Petrol"), bg2 = col("Nachtblau"),
+            analog = false, digital = true, digitalPos = DigitalPos.BOTTOM, digitalSize = DigitalSize.M,
+            digitalBold = true, indexStyle = IndexStyle.NONE, lineTop = LineKind.DATE_LONG,
+            aodStyle = AodStyle.TIME_ONLY,
+        ),
+        Design(
+            id = "p10", name = "Regenbogen",
+            bgStyle = BgStyle.SWEEP, bg1 = col("Violett"), bg2 = col("Türkis"), pattern = Pattern.RAYS,
+            indexStyle = IndexStyle.TICKS_12, handStyle = HandStyle.BATON, secondMode = SecondMode.TICK,
+            secondColor = col("Gelb"), accent = col("Gelb"), animSpinner = true,
+        ),
+    )
+
+    private inline fun <reified E : Enum<E>> Random.pick(): E = enumValues<E>().let { it[nextInt(it.size)] }
+
+    /** Erzeugt ein stimmiges Zufalls-Zifferblatt. */
+    fun random(id: String, name: String, rnd: Random = Random.Default): Design {
+        val darks = listOf("Schwarz", "Nachtblau", "Anthrazit", "Marine", "Aubergine", "Petrol", "Braun", "Weinrot").map(::col)
+        val lights = listOf("Weiß", "Creme", "Sand", "Hellgrau", "Mint").map(::col)
+        val brights = listOf(
+            "Blau", "Himmelblau", "Türkis", "Grün", "Limette", "Gelb", "Gold", "Orange", "Rot", "Pink", "Magenta", "Violett",
+        ).map(::col)
+
+        val lightTheme = rnd.nextInt(6) == 0
+        val bg1 = if (lightTheme) lights.random(rnd) else darks.random(rnd)
+        val bg2 = if (lightTheme) lights.random(rnd) else darks.random(rnd)
+        val fg = if (lightTheme) col("Anthrazit") else lights.random(rnd)
+        val accent = brights.random(rnd)
+        val second = brights.random(rnd)
+
+        val mode = rnd.nextInt(10) // 0-4 analog, 5-7 digital, 8-9 hybrid
+        val analog = mode <= 4 || mode >= 8
+        val digital = mode >= 5
+
+        val dataKinds = SlotKind.entries.filter { it != SlotKind.EMPTY }
+        val free = when {
+            analog && !digital -> listOf(SlotPos.TOP, SlotPos.BOTTOM, SlotPos.LEFT, SlotPos.RIGHT)
+            !analog -> listOf(SlotPos.TOP_LEFT, SlotPos.TOP_RIGHT, SlotPos.BOTTOM_LEFT, SlotPos.BOTTOM_RIGHT, SlotPos.TOP, SlotPos.BOTTOM)
+            else -> listOf(SlotPos.TOP, SlotPos.LEFT, SlotPos.RIGHT)
+        }.shuffled(rnd).take(rnd.nextInt(0, 4))
+        val kinds = dataKinds.shuffled(rnd)
+        val slotList = SlotPos.entries.map { pos ->
+            val i = free.indexOf(pos)
+            if (i >= 0) kinds[i] else SlotKind.EMPTY
+        }
+
+        return Design(
+            id = id, name = name,
+            bgStyle = rnd.pick(), bg1 = bg1, bg2 = bg2,
+            photo = if (rnd.nextInt(8) == 0) rnd.pick() else PhotoMode.OFF, photoDim = rnd.pick(),
+            pattern = if (rnd.nextBoolean()) Pattern.NONE else rnd.pick(),
+            bezel = if (rnd.nextBoolean()) Bezel.NONE else rnd.pick(),
+            indexStyle = if (analog) IndexStyle.entries.filter { it != IndexStyle.NONE }.random(rnd)
+            else listOf(IndexStyle.NONE, IndexStyle.TICKS_60, IndexStyle.DOTS).random(rnd),
+            indexColor = fg,
+            analog = analog, handStyle = rnd.pick(), handColor = fg,
+            secondMode = rnd.pick(), secondColor = second, centerCap = rnd.nextBoolean(),
+            digital = digital,
+            digitalPos = if (analog) listOf(DigitalPos.TOP, DigitalPos.BOTTOM).random(rnd) else DigitalPos.CENTER,
+            digitalSize = if (analog) DigitalSize.S else listOf(DigitalSize.L, DigitalSize.XL, DigitalSize.M).random(rnd),
+            digitalFormat = if (analog) DigitalFormat.HM else rnd.pick(),
+            font = rnd.pick(), digitalBold = rnd.nextBoolean(), digitalColor = if (rnd.nextBoolean()) fg else accent,
+            slots = slotList, slotFrame = rnd.pick(),
+            lineTop = if (rnd.nextInt(4) == 0 && slotList[SlotPos.TOP.ordinal] == SlotKind.EMPTY) rnd.pick() else LineKind.NONE,
+            lineBottom = if (rnd.nextInt(3) == 0 && slotList[SlotPos.BOTTOM.ordinal] == SlotKind.EMPTY) rnd.pick() else LineKind.NONE,
+            textColor = fg, accent = accent,
+            animSecondsArc = rnd.nextInt(4) == 0, animOrbit = rnd.nextInt(5) == 0,
+            animPulse = rnd.nextInt(5) == 0, animSpinner = rnd.nextInt(6) == 0, animTilt = rnd.nextInt(5) == 0,
+            aodStyle = rnd.pick(),
+        )
+    }
+}
