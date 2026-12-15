@@ -4,7 +4,7 @@ Wear-OS-App, mit der man direkt auf der Uhr eigene Zifferblätter entwirft und i
 
 - **Voraussetzung:** Wear OS 6 oder neuer (z. B. Pixel Watch mit aktuellem System). Die App nutzt
   Watch Face Push; ältere Uhren unterstützen das nicht.
-- **Bauen:** `./gradlew :app:assembleDebug` oder per GitHub Actions (`.github/workflows/build.yml`).
+- **Bauen:** `./gradlew :app:assembleRelease` oder per GitHub Actions (`.github/workflows/build.yml`).
   Jeder Push auf `main` legt die APK unter Releases → „aktuell“ ab.
 - **Installieren:** APK per ADB über WLAN auf die Uhr spielen (`adb install ZifferblattStudio.apk`).
 

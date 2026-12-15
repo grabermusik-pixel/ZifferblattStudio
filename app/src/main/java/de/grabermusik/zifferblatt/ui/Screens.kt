@@ -1,5 +1,6 @@
 package de.grabermusik.zifferblatt.ui
 
+import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -16,12 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,8 +42,14 @@ import de.grabermusik.zifferblatt.model.Design
 import de.grabermusik.zifferblatt.model.Palette
 import de.grabermusik.zifferblatt.model.Presets
 import de.grabermusik.zifferblatt.render.FaceRenderer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // ------------------------------------------------------------- Bausteine
+
+private data class PreviewKey(val design: Design, val ambient: Boolean, val pixels: Int)
+
+private val previewCache = LruCache<PreviewKey, ImageBitmap>(40)
 
 @Composable
 private fun ListScreen(content: ScalingLazyListScope.() -> Unit) {
@@ -51,10 +60,20 @@ private fun ListScreen(content: ScalingLazyListScope.() -> Unit) {
 /** Runde Vorschau eines Designs. */
 @Composable
 private fun FacePreview(design: Design, ambient: Boolean, pixels: Int, modifier: Modifier = Modifier) {
-    val image = remember(design, ambient, pixels) {
-        FaceRenderer.preview(design, ambient, pixels).asImageBitmap()
+    // Gezeichnet wird im Hintergrund und nur einmal je Design; die Liste bleibt dabei flüssig.
+    val key = PreviewKey(design, ambient, pixels)
+    val image by produceState(initialValue = previewCache.get(key), key) {
+        val cached = previewCache.get(key)
+        value = cached ?: withContext(Dispatchers.Default) {
+            FaceRenderer.preview(design, ambient, pixels).asImageBitmap()
+        }.also { previewCache.put(key, it) }
     }
-    Image(bitmap = image, contentDescription = "Vorschau " + design.name, modifier = modifier.clip(CircleShape))
+    val shown = image
+    if (shown != null) {
+        Image(bitmap = shown, contentDescription = "Vorschau " + design.name, modifier = modifier.clip(CircleShape))
+    } else {
+        Box(modifier.clip(CircleShape).background(Color(0xFF1C1C1C)))
+    }
 }
 
 @Composable
@@ -62,7 +81,7 @@ private fun DesignRow(design: Design, secondary: String?, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        icon = { FacePreview(design, ambient = false, pixels = 96, modifier = Modifier.size(40.dp)) },
+        icon = { FacePreview(design, ambient = false, pixels = 80, modifier = Modifier.size(40.dp)) },
         secondaryLabel = if (secondary != null) ({ Text(secondary) }) else null,
         label = { Text(design.name) },
     )
@@ -162,7 +181,7 @@ fun EditorScreen(
     ListScreen {
         item {
             FacePreview(
-                design, ambient = false, pixels = 320,
+                design, ambient = false, pixels = 300,
                 modifier = Modifier.size(150.dp).clickable(onClick = onPreview),
             )
         }
@@ -244,7 +263,7 @@ fun ChoiceScreen(vm: StudioViewModel, key: String) {
     val item = EditorSpec.choice(key) ?: return
     val selected = item.get(design)
     ListScreen {
-        item { FacePreview(design, ambient = false, pixels = 240, modifier = Modifier.size(110.dp)) }
+        item { FacePreview(design, ambient = false, pixels = 220, modifier = Modifier.size(110.dp)) }
         item { ListHeader { Text(item.title) } }
         items(item.options.size) { i ->
             RadioButton(

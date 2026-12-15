@@ -19,9 +19,9 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: APK bauen
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleRelease --stacktrace
       - name: APK umbenennen
-        run: cp app/build/outputs/apk/debug/app-debug.apk ZifferblattStudio.apk
+        run: cp app/build/outputs/apk/release/app-release.apk ZifferblattStudio.apk
       - uses: actions/upload-artifact@v4
         with:
           name: ZifferblattStudio

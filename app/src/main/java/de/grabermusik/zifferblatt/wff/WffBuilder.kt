@@ -293,7 +293,7 @@ object WffBuilder {
             LineKind.HEART -> "%s bpm" to listOf("[HEART_RATE]")
             LineKind.BATTERY -> "Akku %s%s" to listOf("[BATTERY_PERCENT]", "&quot;%&quot;")
             LineKind.WEATHER -> "%s° %s" to listOf("[WEATHER.TEMPERATURE]", "[WEATHER.CONDITION_NAME]")
-            else -> "%s" to listOf("[DAY]")
+            LineKind.NONE, LineKind.COMPLICATION -> "%s" to listOf("[DAY]")
         }
         text(sb, "    ", x, y, w, h, Geo.LINE_FONT, d, d.textColor, template, params, ambientAlpha, name)
     }
