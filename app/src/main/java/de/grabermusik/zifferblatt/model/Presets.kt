@@ -43,6 +43,7 @@ object Presets {
 
     /** Fertige Stile mit eigenem Aufbau (animiert, Farben frei änderbar). */
     val styles: List<Design> = listOf(
+        st("s19", "Drehringe", FaceStyle.DREHRINGE, 0xFF000000, 0xFF101418, 0xFFFF9100, digits = 0xFFFFFFFF, text = 0xFFB0BEC5, second = 0xFF78909C),
         st("s1", "Lichtkeil", FaceStyle.LICHTKEIL, 0xFF0A1220, 0xFF000000, 0xFF2F7BFF),
         st("s2", "Speichen", FaceStyle.SPEICHEN, 0xFF050505, 0xFF1A1A1A, 0xFFFF3B30),
         st("s3", "Retro Einzeiger", FaceStyle.RETRO, 0xFFE9E4DF, 0xFFBDB6AF, 0xFFE0603A, text = 0xFF1A1A1A, hand = 0xFF111111, second = 0xFFE0603A),

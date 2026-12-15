@@ -73,7 +73,7 @@ enum class FaceStyle(val label: String) {
     TRIADE("Triade"), SCHALLPLATTE("Schallplatte"), WIRBEL("Wirbel"), SPIRALE("Spirale"),
     VIER_FELDER("Vier Felder"), UMRISS("Umriss"), LCD("LCD-Anzeige"), RINGE("Ringe"),
     STREIFEN("Streifen"), ANZEIGETAFEL("Anzeigetafel"), TORTE("Tortenstück"), GLEITEND("Gleitend"),
-    PUNKTMATRIX("Punktmatrix"), FINSTERNIS("Finsternis"),
+    PUNKTMATRIX("Punktmatrix"), FINSTERNIS("Finsternis"), DREHRINGE("Drehringe"),
 }
 
 enum class HourMode(val label: String, val wff: String) {

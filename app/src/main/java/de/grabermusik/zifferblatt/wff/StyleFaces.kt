@@ -340,6 +340,7 @@ object StyleFaces {
         FaceStyle.TORTE -> torte(d)
         FaceStyle.GLEITEND -> gleitend(d)
         FaceStyle.PUNKTMATRIX -> punktmatrix(d)
+        FaceStyle.DREHRINGE -> drehringe(d)
         FaceStyle.FINSTERNIS, FaceStyle.STANDARD -> finsternis(d)
     }
 
@@ -902,6 +903,62 @@ object StyleFaces {
         els += HandsEl(lineHand(d.handColor, 5f, 55f), lineHand(d.secondColor, 4f, 210f, 0f), null, d.motion)
         els += cap(d.handColor, ring = true, r = 9f, inner = d.secondColor)
         return Scene(bg, black, els, clock = "ANALOG")
+    }
+
+    // 19 – drei drehende Zahlenringe; die aktuelle Zeit steht rechts im markierten Fenster
+    private fun drehringe(d: Design): Scene {
+        val sec = secs(d)
+        val rH = 72f
+        val rM = 132f
+        val rS = 188f
+        val bandTop = 209f
+        val bandBottom = 241f
+        /** Zahlenring: Zahl n steht im Bild bei n * (360 / count) Grad und ist so gedreht,
+         *  dass sie aufrecht und waagerecht steht, sobald sie rechts (90°) ankommt. */
+        fun ring(c: Canvas, r: Float, count: Int, first: Int, size: Float, color: Int, pad: Boolean) {
+            val step = 360f / count
+            for (i in 0 until count) {
+                val n = first + i
+                val ang = n * step
+                val (x, y) = polar(r, ang)
+                c.save()
+                c.rotate(ang - 90f, x, y)
+                val p = paintFor(size, color, "MEDIUM", "NORMAL", false, null)
+                p.textAlign = Paint.Align.CENTER
+                c.drawText(if (pad) "%02d".format(n % count) else n.toString(), x, y - (p.descent() + p.ascent()) / 2f, p)
+                c.restore()
+            }
+        }
+        val bg: (Canvas) -> Unit = { c ->
+            c.drawRect(0f, 0f, 450f, 450f, Paint().apply { shader = RadialGradient(C, C, C, d.bg2, d.bg1, Shader.TileMode.CLAMP) })
+            listOf(102f, 162f, 214f).forEach { c.drawCircle(C, C, it, stroke(a(d.textColor, 45), 1.5f)) }
+        }
+        // Wechsel: Stunde und Minute rücken in der letzten Sekunde weich weiter
+        val minStep = if (d.motion) "([SECOND] == 59 ? [MILLISECOND] * 0.001 : 0)" else "0"
+        val hourStep = if (d.motion) "([MINUTE] == 59 ? ([SECOND] == 59 ? [MILLISECOND] * 0.001 : 0) : 0)" else "0"
+        val els = mutableListOf<El>()
+        els += full("ring_s", angle = Anim("90 - $sec * 6", 90f - 32f * 6f)) { c -> ring(c, rS, 60, 0, 15f, d.secondColor, true) }
+        els += full("ring_m", angle = Anim("90 - ([MINUTE] + $minStep) * 6", 90f - 8f * 6f)) { c -> ring(c, rM, 60, 0, 11.5f, d.textColor, true) }
+        els += full("ring_h", angle = Anim("90 - ([HOUR_1_12] + $hourStep) * 30", 90f - 10f * 30f)) { c -> ring(c, rH, 12, 1, 24f, d.digitalColor, false) }
+        // Ablesefenster mit hervorgehobener aktueller Zeit
+        els += full("window", aod = true) { c ->
+            c.drawRoundRect(RectF(C + 40f, bandTop, 446f, bandBottom), 16f, 16f, fill(a(d.accent, 60)))
+            c.drawRoundRect(RectF(C + 40f, bandTop, 446f, bandBottom), 16f, 16f, stroke(d.accent, 2f))
+            listOf(rH, rM).forEach { r -> c.drawRoundRect(RectF(C + r - 21f, bandTop + 3f, C + r + 21f, bandBottom - 3f), 12f, 12f, fill(d.bg1)) }
+            c.drawCircle(C + 30f, C, 5f, fill(d.accent))
+        }
+        els += ImgEl("window_s", (C + rS - 22f).toInt(), (bandTop + 2f).toInt(), 44, 28) { c ->
+            c.drawRoundRect(RectF(1f, 1f, 43f, 27f), 12f, 12f, fill(d.bg1))
+        }
+        els += HourEl { is24 ->
+            listOf(T((C + rH).toInt(), 225, 44, 26f, d.accent, "%s", listOf(if (is24) "[HOUR_0_23]" else "[HOUR_1_12]"), "10", weight = "BOLD", aod = true))
+        }
+        els += T((C + rM).toInt(), 225, 44, 24f, d.accent, "%s", listOf("[MINUTE_Z]"), "08", weight = "BOLD", aod = true)
+        els += T((C + rS).toInt(), 225, 44, 24f, d.accent, "%s", listOf("[SECOND_Z]"), "32", weight = "BOLD")
+        // App-Felder in der Mitte
+        els += F(1, 225, 204, 72, 15f, d.textColor, DATE, "Di 15")
+        els += F(2, 225, 246, 72, 15f, d.textColor, BATTERY, "82%")
+        return Scene(bg, black, els)
     }
 
     // --------------------------------------------------------- Ausgabe WFF
