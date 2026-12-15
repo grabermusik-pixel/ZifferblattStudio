@@ -13,13 +13,17 @@ enum class PhotoMode(val label: String) {
     OFF("Kein Foto"), SINGLE("Ein Foto"), MULTI("Mehrere, wechselnd")
 }
 
+enum class PhotoShape(val label: String) {
+    FULL("Ganzer Hintergrund"), FRAME("Bild im Rahmen"), CIRCLE("Runder Ausschnitt")
+}
+
 enum class PhotoDim(val label: String, val alpha: Int) {
     NONE("Keine", 0), LIGHT("Leicht", 90), STRONG("Stark", 150)
 }
 
 enum class Pattern(val label: String) {
     NONE("Kein Muster"), RINGS("Ringe"), DOTS("Punkte"), GRID("Gitter"),
-    RAYS("Strahlen"), STARS("Sterne"), WAVES("Wellen")
+    RAYS("Strahlen"), STARS("Sterne"), WAVES("Wellen"), SWIRL("Strudel")
 }
 
 enum class Bezel(val label: String) {
@@ -28,7 +32,8 @@ enum class Bezel(val label: String) {
 
 enum class IndexStyle(val label: String) {
     NONE("Kein Index"), TICKS_12("12 Striche"), TICKS_60("60 Striche"), DOTS("Punkte"),
-    NUM_4("Zahlen 12-3-6-9"), NUM_12("Alle Zahlen"), ROMAN("Römisch"), MIXED("Striche + Zahlen")
+    NUM_4("Zahlen 12-3-6-9"), NUM_12("Alle Zahlen"), ROMAN("Römisch"), MIXED("Striche + Zahlen"),
+    SHAPES("Bunte Formen")
 }
 
 enum class HandStyle(val label: String) {
@@ -38,7 +43,7 @@ enum class HandStyle(val label: String) {
 
 enum class SecondMode(val label: String) { OFF("Aus"), SWEEP("Gleitend"), TICK("Tickend") }
 
-enum class DigitalPos(val label: String) { CENTER("Mitte"), TOP("Oben"), BOTTOM("Unten") }
+enum class DigitalPos(val label: String) { CENTER("Mitte"), TOP("Oben"), BOTTOM("Unten"), EDGE("Am Rand gebogen") }
 
 enum class DigitalSize(val label: String, val px: Int) {
     S("Klein", 60), M("Mittel", 84), L("Groß", 108), XL("Riesig", 132)
@@ -79,6 +84,21 @@ enum class SlotKind(val label: String, val caption: String, val sample: String) 
     DAY_OF_YEAR("Tag im Jahr", "JAHRESTAG", "349")
 }
 
+/** Fortschrittsbögen am äußeren Rand, je Viertel einer. */
+enum class ArcKind(val label: String, val sample: String, val fraction: Float) {
+    NONE("Kein Bogen", "", 0f),
+    STEPS("Schritte", "6240", 0.62f),
+    HEART("Puls", "68", 0.34f),
+    BATTERY("Akku", "82%", 0.82f),
+    SECONDS("Sekunden", "32", 0.53f),
+    DAY("Tagesfortschritt", "Tag", 0.42f),
+}
+
+enum class ArcPos(val label: String, val startDeg: Int) {
+    TOP_RIGHT("Bogen oben rechts", 20), BOTTOM_RIGHT("Bogen unten rechts", 110),
+    BOTTOM_LEFT("Bogen unten links", 200), TOP_LEFT("Bogen oben links", 290)
+}
+
 enum class SlotFrame(val label: String) { NONE("Ohne Rahmen"), OUTLINE("Umrandet"), FILLED("Gefüllt") }
 
 enum class LineKind(val label: String, val sample: String) {
@@ -105,8 +125,10 @@ data class Design(
     val bg2: Int = 0xFF000000.toInt(),
     val photo: PhotoMode = PhotoMode.OFF,
     val photoDim: PhotoDim = PhotoDim.LIGHT,
+    val photoShape: PhotoShape = PhotoShape.FULL,
     val pattern: Pattern = Pattern.NONE,
     val bezel: Bezel = Bezel.NONE,
+    val innerTrack: Boolean = false,
     // Index
     val indexStyle: IndexStyle = IndexStyle.TICKS_12,
     val indexColor: Int = 0xFFFFFFFF.toInt(),
@@ -126,9 +148,16 @@ data class Design(
     val digitalBold: Boolean = false,
     val hourMode: HourMode = HourMode.SYSTEM,
     val digitalColor: Int = 0xFFFFFFFF.toInt(),
+    val rainbow: Boolean = false,
+    val digitalBox: Boolean = false,
+    val digitalExtras: Boolean = false,
     // Infofelder (Reihenfolge wie SlotPos) und Textzeilen
     val slots: List<SlotKind> = List(SlotPos.entries.size) { SlotKind.EMPTY },
     val slotFrame: SlotFrame = SlotFrame.NONE,
+    val slotRing: Boolean = false,
+    val slotColors: Boolean = false,
+    val arcs: List<ArcKind> = List(ArcPos.entries.size) { ArcKind.NONE },
+    val arcLabels: Boolean = true,
     val lineTop: LineKind = LineKind.NONE,
     val lineBottom: LineKind = LineKind.NONE,
     val textColor: Int = 0xFFFFFFFF.toInt(),
@@ -146,6 +175,13 @@ data class Design(
 
     fun withSlot(pos: SlotPos, kind: SlotKind): Design =
         copy(slots = List(SlotPos.entries.size) { if (it == pos.ordinal) kind else slots.getOrElse(it) { SlotKind.EMPTY } })
+
+    fun arc(pos: ArcPos): ArcKind = arcs.getOrElse(pos.ordinal) { ArcKind.NONE }
+
+    fun withArc(pos: ArcPos, kind: ArcKind): Design =
+        copy(arcs = List(ArcPos.entries.size) { if (it == pos.ordinal) kind else arcs.getOrElse(it) { ArcKind.NONE } })
+
+    val hasArcs: Boolean get() = arcs.any { it != ArcKind.NONE }
 
     val hasMotion: Boolean
         get() = animSecondsArc || animOrbit || animPulse || animSpinner || animTilt ||
@@ -173,7 +209,7 @@ object Geo {
     fun slotY(pos: SlotPos): Int = Math.round(slotCenterY(pos) - SLOT_D / 2f)
 
     fun digitalCenterY(pos: DigitalPos): Int = when (pos) {
-        DigitalPos.CENTER -> 225
+        DigitalPos.CENTER, DigitalPos.EDGE -> 225
         DigitalPos.TOP -> 150
         DigitalPos.BOTTOM -> 300
     }
@@ -185,8 +221,56 @@ object Geo {
         DigitalFormat.HM -> d.digitalSize.px
     }
 
-    fun hasProgress(kind: SlotKind): Boolean =
-        kind == SlotKind.STEPS || kind == SlotKind.BATTERY || kind == SlotKind.SECONDS
+    const val ARC_D = 426
+    const val ARC_SPAN = 50
+
+    fun hasProgress(kind: SlotKind, d: Design): Boolean = when (kind) {
+        SlotKind.STEPS, SlotKind.BATTERY, SlotKind.SECONDS -> true
+        SlotKind.HEART, SlotKind.WEATHER, SlotKind.DAY_OF_YEAR, SlotKind.WEEKDAY, SlotKind.DATE -> d.slotRing
+        else -> false
+    }
+
+    /** Farbe eines Infofelds: je Wert eigene Farbe oder die Akzentfarbe. */
+    fun slotColor(kind: SlotKind, d: Design): Int {
+        if (!d.slotColors) return d.accent
+        return when (kind) {
+            SlotKind.STEPS -> 0xFF69F0AE.toInt()
+            SlotKind.HEART -> 0xFFFF5252.toInt()
+            SlotKind.BATTERY -> 0xFFFFD740.toInt()
+            SlotKind.WEATHER -> 0xFF40C4FF.toInt()
+            SlotKind.SECONDS -> 0xFFB388FF.toInt()
+            SlotKind.DATE, SlotKind.WEEKDAY -> 0xFFFF80AB.toInt()
+            else -> d.accent
+        }
+    }
+
+    fun arcColor(index: Int, d: Design): Int = if (!d.slotColors) d.accent else
+        listOf(0xFF69F0AE, 0xFFFF5252, 0xFFFFD740, 0xFF40C4FF)[index % 4].toInt()
+
+    /** Bunte Ziffern (Regenbogen). */
+    val rainbowColors: List<Int> = listOf(0xFFFF5252, 0xFFFFD740, 0xFF69F0AE, 0xFF40C4FF, 0xFFB388FF).map { it.toInt() }
+
+    /** Rand des Index, rückt nach innen, wenn außen Bögen oder ein Rand liegen. */
+    fun indexOuter(d: Design): Float = when {
+        d.hasArcs -> 196f
+        d.bezel != Bezel.NONE -> 202f
+        else -> 212f
+    }
+
+    /** Ersetzt Umlaute usw., damit der Name im Paket nur einfache Zeichen enthält. */
+    fun asciiName(name: String): String {
+        val map = mapOf('ä' to "ae", 'ö' to "oe", 'ü' to "ue", 'Ä' to "Ae", 'Ö' to "Oe", 'Ü' to "Ue", 'ß' to "ss")
+        val sb = StringBuilder()
+        name.forEach { ch ->
+            when {
+                map.containsKey(ch) -> sb.append(map[ch])
+                ch.code in 32..126 -> sb.append(ch)
+                else -> sb.append('_')
+            }
+        }
+        val s = sb.toString().trim()
+        return (if (s.isEmpty()) "Zifferblatt" else s).take(60)
+    }
 
     fun hex(color: Int): String = "#" + String.format("%08X", color)
 }

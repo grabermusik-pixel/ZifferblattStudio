@@ -12,6 +12,10 @@ import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.Typeface
 import de.grabermusik.zifferblatt.model.AodStyle
+import de.grabermusik.zifferblatt.model.ArcKind
+import de.grabermusik.zifferblatt.model.ArcPos
+import de.grabermusik.zifferblatt.model.DigitalPos
+import de.grabermusik.zifferblatt.model.PhotoShape
 import de.grabermusik.zifferblatt.model.Bezel
 import de.grabermusik.zifferblatt.model.BgStyle
 import de.grabermusik.zifferblatt.model.Design
@@ -157,6 +161,22 @@ object FaceRenderer {
                     c.drawCircle(x, y, r, fill(alpha(Color.WHITE, 60 + rnd.nextInt(170))))
                 }
             }
+            Pattern.SWIRL -> {
+                val p = stroke(alpha(d.accent, 150), 3f)
+                var ring = 0
+                var r = 30f
+                while (r < m * 1.45f) {
+                    val n = (r * 0.28f).toInt().coerceAtLeast(6)
+                    for (i in 0 until n) {
+                        val a = i * 360f / n + ring * 11f + r * 0.35f
+                        val (x1, y1) = polar(r, a, m, m)
+                        val (x2, y2) = polar(r + 7f, a + 9f, m, m)
+                        c.drawLine(x1, y1, x2, y2, p)
+                    }
+                    ring++
+                    r += 15f
+                }
+            }
             Pattern.WAVES -> {
                 var y = 20f
                 while (y < size) {
@@ -194,7 +214,7 @@ object FaceRenderer {
     private val roman = listOf("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
 
     private fun drawIndex(c: Canvas, d: Design, color: Int) {
-        val outer = if (d.bezel == Bezel.NONE) 212f else 202f
+        val outer = Geo.indexOuter(d)
 
         // Wo eine Textzeile steht, bleibt der Index frei.
         fun free(deg: Float): Boolean {
@@ -250,7 +270,73 @@ object FaceRenderer {
                 ticks60()
                 numbers(listOf(0, 3, 6, 9).filter(::slotFree), outer - 46f, 38f, arabic, d.font)
             }
+            IndexStyle.SHAPES -> {
+                val colors = listOf(0xFFFFFFFF, 0xFF69F0AE, 0xFFFF5252, 0xFF40C4FF, 0xFFFFD740, 0xFFB388FF)
+                for (i in 0 until 12) {
+                    if (!free(i * 30f) || !slotFree(i)) continue
+                    val (x, y) = polar(outer - 14f, i * 30f)
+                    val col = if (ambientIndex) color else colors[i % colors.size].toInt()
+                    val f = fill(col)
+                    when (i % 4) {
+                        0 -> c.drawCircle(x, y, 8f, f)
+                        1 -> c.drawRect(x - 7f, y - 7f, x + 7f, y + 7f, f)
+                        2 -> c.drawPath(Path().apply {
+                            moveTo(x, y - 9f); lineTo(x + 8f, y + 6f); lineTo(x - 8f, y + 6f); close()
+                        }, f)
+                        else -> {
+                            c.save()
+                            c.rotate(i * 30f, x, y)
+                            c.drawRoundRect(RectF(x - 3.5f, y - 10f, x + 3.5f, y + 10f), 3.5f, 3.5f, f)
+                            c.restore()
+                        }
+                    }
+                }
+            }
         }
+        if (d.innerTrack) {
+            val p = stroke(alpha(color, 150), 2f, round = false)
+            for (i in 0 until 60) {
+                radialLine(c, i * 6f, 104f, if (i % 5 == 0) 114f else 109f, p)
+            }
+            val tp = textPaint(alpha(color, 190), 17f, d.font)
+            for (i in 1 until 12) {
+                val (x, y) = polar(88f, i * 30f)
+                if (i != 6 || d.digitalPos != DigitalPos.BOTTOM) drawCentered(c, (i * 5).toString(), x, y, tp)
+            }
+        }
+    }
+
+    private var ambientIndex = false
+
+    /** Bahnen der Randbögen (gedimmt) – der Fortschritt kommt aus dem WFF-Dokument. */
+    private fun drawArcTracks(c: Canvas, d: Design, ambient: Boolean) {
+        val r = Geo.ARC_D / 2f
+        val box = RectF(C - r, C - r, C + r, C + r)
+        ArcPos.entries.forEach { pos ->
+            if (d.arc(pos) == ArcKind.NONE) return@forEach
+            val col = if (ambient) AOD_GRAY else Geo.arcColor(pos.ordinal, d)
+            c.drawArc(box, pos.startDeg - 90f, Geo.ARC_SPAN.toFloat(), false, stroke(alpha(col, if (ambient) 90 else 70), 10f))
+        }
+    }
+
+    /** Kachel hinter der Digitaluhr. */
+    private fun drawDigitalBox(c: Canvas, d: Design, ambient: Boolean) {
+        if (!d.digitalBox || !WffBuilder.usesDigital(d) || d.digitalPos == DigitalPos.EDGE) return
+        val size = Geo.digitalFontPx(d).toFloat()
+        val cy = Geo.digitalCenterY(d.digitalPos).toFloat()
+        val w = when (d.digitalFormat) {
+            DigitalFormat.HM -> size * 2.3f
+            DigitalFormat.HMS -> size * 3.4f
+            DigitalFormat.STACKED -> size * 1.25f
+        }
+        var top = cy - (if (d.digitalFormat == DigitalFormat.STACKED) size * 1.1f else size * 0.72f)
+        var bottom = cy + (if (d.digitalFormat == DigitalFormat.STACKED) size * 1.1f else size * 0.72f)
+        if (d.digitalExtras) {
+            top -= 24f
+            bottom += 24f
+        }
+        val col = if (ambient) 0xFF202020.toInt() else alpha(d.accent, 55)
+        c.drawRoundRect(RectF(C - w / 2f - 6f, top, C + w / 2f + 6f, bottom), 26f, 26f, fill(col))
     }
 
     /** Statische Teile der Infofelder: Rahmen, Bahn des Fortschrittsbogens, Beschriftung. */
@@ -268,10 +354,10 @@ object FaceRenderer {
                     SlotFrame.OUTLINE -> c.drawCircle(cx, cy, 40f, stroke(alpha(d.textColor, 110), 2f))
                     SlotFrame.FILLED -> c.drawCircle(cx, cy, 41f, fill(0x70000000))
                 }
-                if (Geo.hasProgress(kind)) c.drawCircle(cx, cy, 38f, stroke(alpha(d.accent, 60), 5f))
+                if (Geo.hasProgress(kind, d)) c.drawCircle(cx, cy, 38f, stroke(alpha(Geo.slotColor(kind, d), 60), 5f))
             }
             if (kind.caption.isNotEmpty() && kind != SlotKind.COMPLICATION) {
-                val p = textPaint(if (ambient) AOD_GRAY else d.accent, 11f, d.font, bold = true)
+                val p = textPaint(if (ambient) AOD_GRAY else Geo.slotColor(kind, d), 11f, d.font, bold = true)
                 drawCentered(c, kind.caption, cx, cy - 21f, p)
             }
         }
@@ -293,21 +379,31 @@ object FaceRenderer {
         c.drawPath(near, fill(alpha(Color.WHITE, 55)))
     }
 
+    private fun photoMaskPath(d: Design, w: Float, h: Float): Path = Path().apply {
+        if (d.photoShape == PhotoShape.CIRCLE) addCircle(w / 2f, h / 2f, w / 2f, Path.Direction.CW)
+        else addRoundRect(RectF(0f, 0f, w, h), 18f, 18f, Path.Direction.CW)
+    }
+
     private fun drawBackground(
         c: Canvas, d: Design, ambient: Boolean, withPattern: Boolean, withFill: Boolean = true,
+        withPhotoFrame: Boolean = false,
     ) {
         if (ambient) {
             c.drawColor(Color.BLACK)
             if (d.aodStyle == AodStyle.TIME_ONLY) return
+            ambientIndex = true
             drawIndex(c, d, AOD_GRAY)
+            ambientIndex = false
             if (d.aodStyle == AodStyle.FULL) {
                 drawBezel(c, d, AOD_GRAY)
                 drawSlotDecor(c, d, ambient = true)
+                drawArcTracks(c, d, ambient = true)
             }
             return
         }
+        val fullPhoto = WffBuilder.usesPhoto(d) && d.photoShape == PhotoShape.FULL
         if (withFill) {
-            if (WffBuilder.usesPhoto(d)) {
+            if (fullPhoto) {
                 drawPhotoPlaceholder(c, d)
                 if (d.photoDim != PhotoDim.NONE) c.drawColor(alpha(Color.BLACK, d.photoDim.alpha))
             } else {
@@ -315,8 +411,19 @@ object FaceRenderer {
             }
         }
         if (withPattern) drawPattern(c, d, d.pattern, S.toFloat())
+        if (withPhotoFrame && WffBuilder.usesPhoto(d) && !fullPhoto) {
+            val r = WffBuilder.photoRect(d)
+            c.save()
+            c.translate(r[0].toFloat(), r[1].toFloat())
+            c.clipPath(photoMaskPath(d, r[2].toFloat(), r[3].toFloat()))
+            c.scale(r[2] / S.toFloat(), r[3] / S.toFloat())
+            drawPhotoPlaceholder(c, d)
+            c.restore()
+        }
         drawBezel(c, d, d.indexColor)
+        drawArcTracks(c, d, ambient = false)
         drawIndex(c, d, d.indexColor)
+        drawDigitalBox(c, d, ambient = false)
         drawSlotDecor(c, d, ambient = false)
     }
 
@@ -412,9 +519,15 @@ object FaceRenderer {
             val b = when (name) {
                 "preview" -> preview(d, ambient = false, sizePx = S)
                 "bg" -> bitmap(S, S) {
-                    drawBackground(it, d, ambient = false, withPattern = !d.animTilt, withFill = !WffBuilder.usesPhoto(d))
+                    drawBackground(
+                        it, d, ambient = false, withPattern = !d.animTilt,
+                        withFill = !(WffBuilder.usesPhoto(d) && d.photoShape == PhotoShape.FULL),
+                    )
                 }
                 "photo_default" -> bitmap(S, S) { drawPhotoPlaceholder(it, d) }
+                "photo_mask" -> WffBuilder.photoRect(d).let { r ->
+                    bitmap(r[2], r[3]) { it.drawPath(photoMaskPath(d, r[2].toFloat(), r[3].toFloat()), fill(Color.WHITE)) }
+                }
                 "bg_aod" -> bitmap(S, S) { drawBackground(it, d, ambient = true, withPattern = false) }
                 "tilt" -> (S + 2 * Geo.TILT_PAD).let { size ->
                     bitmap(size, size) { drawPattern(it, d, tiltPattern(d), size.toFloat()) }
@@ -436,7 +549,7 @@ object FaceRenderer {
     fun preview(d: Design, ambient: Boolean, sizePx: Int): Bitmap = bitmap(sizePx, sizePx) { c ->
         c.scale(sizePx / S.toFloat(), sizePx / S.toFloat())
         c.clipPath(Path().apply { addCircle(C, C, C, Path.Direction.CW) })
-        drawBackground(c, d, ambient, withPattern = !d.animTilt)
+        drawBackground(c, d, ambient, withPattern = !d.animTilt, withPhotoFrame = true)
 
         val seconds = 32f
         if (!ambient) {
@@ -478,16 +591,16 @@ object FaceRenderer {
                 if (kind == SlotKind.EMPTY) return@forEach
                 val cx = Geo.slotX(pos) + Geo.SLOT_D / 2f
                 val cy = Geo.slotY(pos) + Geo.SLOT_D / 2f
-                if (Geo.hasProgress(kind)) {
+                if (Geo.hasProgress(kind, d)) {
                     val sweep = if (kind == SlotKind.SECONDS) seconds * 6f else 225f
                     c.drawArc(
                         RectF(cx - 38f, cy - 38f, cx + 38f, cy + 38f), -90f, sweep, false,
-                        stroke(alpha(d.accent, infoAlpha), 5f),
+                        stroke(alpha(Geo.slotColor(kind, d), infoAlpha), 5f),
                     )
                 }
                 val hasCaption = kind.caption.isNotEmpty() || kind == SlotKind.DATE
                 if (kind == SlotKind.DATE) {
-                    drawCentered(c, "Di", cx, cy - 20f, textPaint(alpha(d.accent, infoAlpha), 14f, d.font))
+                    drawCentered(c, "Di", cx, cy - 20f, textPaint(alpha(Geo.slotColor(kind, d), infoAlpha), 14f, d.font))
                 }
                 if (kind == SlotKind.COMPLICATION) {
                     drawCentered(c, kind.caption, cx, cy - 19f, textPaint(alpha(d.accent, infoAlpha), 14f, d.font))
@@ -497,8 +610,55 @@ object FaceRenderer {
             }
         }
 
+        if (showInfo) {
+            val r = Geo.ARC_D / 2f
+            ArcPos.entries.forEach { pos ->
+                val kind = d.arc(pos)
+                if (kind == ArcKind.NONE) return@forEach
+                val col = alpha(Geo.arcColor(pos.ordinal, d), infoAlpha)
+                c.drawArc(
+                    RectF(C - r, C - r, C + r, C + r), pos.startDeg - 90f, Geo.ARC_SPAN * kind.fraction, false,
+                    stroke(col, 10f),
+                )
+                if (d.arcLabels) {
+                    val (x, y) = polar(166f, pos.startDeg + Geo.ARC_SPAN / 2f)
+                    drawCentered(c, kind.sample, x, y, textPaint(col, 17f, d.font))
+                }
+            }
+        }
+
         val timeAlpha = if (ambient) 200 else 255
-        if (WffBuilder.usesDigital(d)) {
+        if (WffBuilder.usesDigital(d) && d.digitalExtras && !ambient && d.digitalPos != DigitalPos.EDGE) {
+            val size = Geo.digitalFontPx(d).toFloat()
+            val cy = Geo.digitalCenterY(d.digitalPos).toFloat()
+            drawCentered(c, "Di 15", C, cy - size * 0.6f - 14f, textPaint(d.textColor, 18f, d.font))
+            drawCentered(c, "32", C, cy + size * 0.6f + 14f, textPaint(d.accent, 17f, d.font))
+        }
+        if (WffBuilder.usesDigital(d) && d.digitalPos == DigitalPos.EDGE) {
+            val size = d.digitalSize.px * 0.7f
+            val rr = (450f - size - 24f) / 2f
+            val path = Path().apply { addArc(RectF(C - rr, C - rr, C + rr, C + rr), 8f - 90f, 92f) }
+            val p = textPaint(alpha(d.digitalColor, timeAlpha), size, d.font, d.digitalBold).apply {
+                textAlign = Paint.Align.LEFT
+            }
+            c.drawTextOnPath("10 08", path, 0f, size * 0.36f, p)
+        } else if (WffBuilder.usesDigital(d) && d.rainbow && d.digitalFormat != DigitalFormat.HMS) {
+            val size = Geo.digitalFontPx(d).toFloat()
+            val cy = Geo.digitalCenterY(d.digitalPos).toFloat()
+            val adv = Math.round(size * 0.62f).toFloat()
+            val digits = "1008"
+            val cols = Geo.rainbowColors
+            val stacked = d.digitalFormat == DigitalFormat.STACKED
+            val off = size * 0.46f
+            val xs = if (stacked) listOf(C - adv / 2, C + adv / 2, C - adv / 2, C + adv / 2)
+            else listOf(C - adv * 2 + adv / 4, C - adv + adv / 4, C + adv - adv / 4, C + adv * 2 - adv / 4)
+            val ys = if (stacked) listOf(cy - off, cy - off, cy + off, cy + off) else List(4) { cy }
+            for (i in 0 until 4) {
+                val col = alpha(cols[i % cols.size], timeAlpha)
+                drawCentered(c, digits[i].toString(), xs[i], ys[i], textPaint(col, size, d.font, d.digitalBold))
+            }
+            if (!stacked) drawCentered(c, ":", C, cy, textPaint(alpha(d.digitalColor, timeAlpha), size, d.font, d.digitalBold))
+        } else if (WffBuilder.usesDigital(d)) {
             val size = Geo.digitalFontPx(d).toFloat()
             val cy = Geo.digitalCenterY(d.digitalPos).toFloat()
             val p = textPaint(alpha(d.digitalColor, timeAlpha), size, d.font, d.digitalBold)

@@ -2,6 +2,9 @@ package de.grabermusik.zifferblatt.data
 
 import android.content.Context
 import de.grabermusik.zifferblatt.model.AodStyle
+import de.grabermusik.zifferblatt.model.ArcKind
+import de.grabermusik.zifferblatt.model.ArcPos
+import de.grabermusik.zifferblatt.model.PhotoShape
 import de.grabermusik.zifferblatt.model.Bezel
 import de.grabermusik.zifferblatt.model.BgStyle
 import de.grabermusik.zifferblatt.model.Design
@@ -53,7 +56,11 @@ class DesignStore(context: Context) {
     private fun toJson(d: Design): JSONObject = JSONObject().apply {
         put("id", d.id); put("name", d.name)
         put("bgStyle", d.bgStyle.name); put("bg1", d.bg1); put("bg2", d.bg2)
-        put("photo", d.photo.name); put("photoDim", d.photoDim.name)
+        put("photo", d.photo.name); put("photoDim", d.photoDim.name); put("photoShape", d.photoShape.name)
+        put("innerTrack", d.innerTrack); put("rainbow", d.rainbow); put("digitalBox", d.digitalBox)
+        put("digitalExtras", d.digitalExtras); put("slotRing", d.slotRing); put("slotColors", d.slotColors)
+        put("arcLabels", d.arcLabels)
+        put("arcs", JSONArray().apply { d.arcs.forEach { put(it.name) } })
         put("pattern", d.pattern.name); put("bezel", d.bezel.name)
         put("indexStyle", d.indexStyle.name); put("indexColor", d.indexColor)
         put("analog", d.analog); put("handStyle", d.handStyle.name); put("handColor", d.handColor)
@@ -79,6 +86,14 @@ class DesignStore(context: Context) {
         return def.copy(
             bgStyle = o.en("bgStyle", def.bgStyle), bg1 = o.optInt("bg1", def.bg1), bg2 = o.optInt("bg2", def.bg2),
             photo = o.en("photo", def.photo), photoDim = o.en("photoDim", def.photoDim),
+            photoShape = o.en("photoShape", def.photoShape), innerTrack = o.optBoolean("innerTrack"),
+            rainbow = o.optBoolean("rainbow"), digitalBox = o.optBoolean("digitalBox"),
+            digitalExtras = o.optBoolean("digitalExtras"), slotRing = o.optBoolean("slotRing"),
+            slotColors = o.optBoolean("slotColors"), arcLabels = o.optBoolean("arcLabels", true),
+            arcs = ArcPos.entries.map { pos ->
+                val n = o.optJSONArray("arcs")?.optString(pos.ordinal)
+                ArcKind.entries.firstOrNull { it.name == n } ?: ArcKind.NONE
+            },
             pattern = o.en("pattern", def.pattern), bezel = o.en("bezel", def.bezel),
             indexStyle = o.en("indexStyle", def.indexStyle), indexColor = o.optInt("indexColor", def.indexColor),
             analog = o.optBoolean("analog", def.analog), handStyle = o.en("handStyle", def.handStyle),

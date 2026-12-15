@@ -1,6 +1,9 @@
 package de.grabermusik.zifferblatt.ui
 
 import de.grabermusik.zifferblatt.model.AodStyle
+import de.grabermusik.zifferblatt.model.ArcKind
+import de.grabermusik.zifferblatt.model.ArcPos
+import de.grabermusik.zifferblatt.model.PhotoShape
 import de.grabermusik.zifferblatt.model.Bezel
 import de.grabermusik.zifferblatt.model.BgStyle
 import de.grabermusik.zifferblatt.model.Design
@@ -67,6 +70,7 @@ object EditorSpec {
         add(ColorItem("bg1", "Farbe 1", { it.bg1 }, { d, v -> d.copy(bg1 = v) }))
         add(ColorItem("bg2", "Farbe 2 (Verlauf)", { it.bg2 }, { d, v -> d.copy(bg2 = v) }))
         add(choice<PhotoMode>("photo", "Foto-Hintergrund", { it.label }, { it.photo }, { d, v -> d.copy(photo = v) }))
+        add(choice<PhotoShape>("photoShape", "Foto-Form", { it.label }, { it.photoShape }, { d, v -> d.copy(photoShape = v) }))
         add(choice<PhotoDim>("photoDim", "Foto abdunkeln", { it.label }, { it.photoDim }, { d, v -> d.copy(photoDim = v) }))
         add(choice<Pattern>("pattern", "Muster", { it.label }, { it.pattern }, { d, v -> d.copy(pattern = v) }))
         add(choice<Bezel>("bezel", "Rand", { it.label }, { it.bezel }, { d, v -> d.copy(bezel = v) }))
@@ -74,6 +78,7 @@ object EditorSpec {
         add(HeaderItem("Index"))
         add(choice<IndexStyle>("indexStyle", "Stil", { it.label }, { it.indexStyle }, { d, v -> d.copy(indexStyle = v) }))
         add(ColorItem("indexColor", "Farbe Index + Rand", { it.indexColor }, { d, v -> d.copy(indexColor = v) }))
+        add(ToggleItem("Sekundenskala innen", { it.innerTrack }, { d, v -> d.copy(innerTrack = v) }))
 
         add(HeaderItem("Analog"))
         add(ToggleItem("Zeiger anzeigen", { it.analog }, { d, v -> d.copy(analog = v, digital = if (v) d.digital else true) }))
@@ -90,6 +95,9 @@ object EditorSpec {
         add(choice<DigitalSize>("digitalSize", "Größe", { it.label }, { it.digitalSize }, { d, v -> d.copy(digitalSize = v) }))
         add(choice<FontStyle>("font", "Schrift (auch Infos)", { it.label }, { it.font }, { d, v -> d.copy(font = v) }))
         add(ToggleItem("Fett", { it.digitalBold }, { d, v -> d.copy(digitalBold = v) }))
+        add(ToggleItem("Bunte Ziffern", { it.rainbow }, { d, v -> d.copy(rainbow = v) }))
+        add(ToggleItem("Kachel hinter Uhrzeit", { it.digitalBox }, { d, v -> d.copy(digitalBox = v) }))
+        add(ToggleItem("Datum + Sekunden dazu", { it.digitalExtras }, { d, v -> d.copy(digitalExtras = v) }))
         add(choice<HourMode>("hourMode", "12/24 Stunden", { it.label }, { it.hourMode }, { d, v -> d.copy(hourMode = v) }))
         add(ColorItem("digitalColor", "Farbe Ziffern", { it.digitalColor }, { d, v -> d.copy(digitalColor = v) }))
 
@@ -103,6 +111,19 @@ object EditorSpec {
             )
         }
         add(choice<SlotFrame>("slotFrame", "Rahmen", { it.label }, { it.slotFrame }, { d, v -> d.copy(slotFrame = v) }))
+        add(ToggleItem("Fortschrittsringe", { it.slotRing }, { d, v -> d.copy(slotRing = v) }))
+        add(ToggleItem("Farbe je Wert", { it.slotColors }, { d, v -> d.copy(slotColors = v) }))
+
+        add(HeaderItem("Randbögen"))
+        ArcPos.entries.forEach { pos ->
+            add(
+                ChoiceItem(
+                    "arc${pos.ordinal}", pos.label, ArcKind.entries.map { it.label },
+                    { it.arc(pos).ordinal }, { d, i -> d.withArc(pos, ArcKind.entries[i]) },
+                ),
+            )
+        }
+        add(ToggleItem("Werte an den Bögen", { it.arcLabels }, { d, v -> d.copy(arcLabels = v) }))
 
         add(HeaderItem("Textzeilen"))
         add(choice<LineKind>("lineTop", "Zeile oben", { it.label }, { it.lineTop }, { d, v -> d.copy(lineTop = v) }))

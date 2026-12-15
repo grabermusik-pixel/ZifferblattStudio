@@ -31,6 +31,8 @@ object Presets {
 
     private fun col(name: String): Int = Palette.colors.first { it.first == name }.second
 
+    private fun arcs(tr: ArcKind, br: ArcKind, bl: ArcKind, tl: ArcKind) = listOf(tr, br, bl, tl)
+
     /** Vorlagen als Startpunkt; id/name werden beim Anlegen ersetzt. */
     val all: List<Design> = listOf(
         Design(
@@ -126,6 +128,73 @@ object Presets {
             aodStyle = AodStyle.TIME_ONLY,
         ),
         Design(
+            id = "p12", name = "Aktiv",
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), analog = false, digital = true,
+            digitalSize = DigitalSize.S, font = FontStyle.CONDENSED, digitalBox = true, digitalExtras = true,
+            accent = col("Himmelblau"),
+            indexStyle = IndexStyle.NONE, slotRing = true, slotColors = true,
+            slots = slots(
+                SlotPos.TOP_LEFT to SlotKind.BATTERY, SlotPos.TOP_RIGHT to SlotKind.COMPLICATION,
+                SlotPos.LEFT to SlotKind.STEPS, SlotPos.RIGHT to SlotKind.HEART,
+                SlotPos.BOTTOM_LEFT to SlotKind.WEATHER, SlotPos.BOTTOM_RIGHT to SlotKind.COMPLICATION,
+            ),
+            aodStyle = AodStyle.TIME_ONLY,
+        ),
+        Design(
+            id = "p13", name = "Bögen",
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), analog = false, digital = true,
+            digitalSize = DigitalSize.M, digitalBold = true, digitalBox = true, digitalColor = col("Pink"),
+            accent = col("Pink"), indexStyle = IndexStyle.NONE, slotRing = true,
+            slots = slots(SlotPos.TOP to SlotKind.STEPS, SlotPos.BOTTOM to SlotKind.WEATHER),
+            arcs = arcs(ArcKind.HEART, ArcKind.STEPS, ArcKind.BATTERY, ArcKind.DAY),
+            aodStyle = AodStyle.TIME_ONLY,
+        ),
+        Design(
+            id = "p14", name = "Sport Analog",
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), indexStyle = IndexStyle.NUM_12, innerTrack = true,
+            handStyle = HandStyle.MODERN, secondColor = col("Orange"), accent = col("Orange"),
+            arcs = arcs(ArcKind.HEART, ArcKind.STEPS, ArcKind.BATTERY, ArcKind.DAY), aodStyle = AodStyle.TIME_INDEX,
+        ),
+        Design(
+            id = "p15", name = "Formen",
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), indexStyle = IndexStyle.SHAPES,
+            handStyle = HandStyle.BATON, handColor = col("Weiß"), secondColor = col("Gold"),
+            accent = col("Rot"), slots = slots(SlotPos.BOTTOM to SlotKind.COMPLICATION), aodStyle = AodStyle.TIME_INDEX,
+        ),
+        Design(
+            id = "p16", name = "Strudel",
+            bgStyle = BgStyle.RADIAL, bg1 = col("Oliv"), bg2 = col("Schwarz"), pattern = Pattern.SWIRL,
+            accent = col("Limette"), analog = false, digital = true, digitalFormat = DigitalFormat.STACKED,
+            digitalSize = DigitalSize.XL, font = FontStyle.CONDENSED, digitalBold = true, digitalColor = col("Limette"),
+            indexStyle = IndexStyle.NONE, slotFrame = SlotFrame.FILLED,
+            slots = slots(SlotPos.LEFT to SlotKind.COMPLICATION, SlotPos.RIGHT to SlotKind.COMPLICATION),
+            aodStyle = AodStyle.TIME_ONLY,
+        ),
+        Design(
+            id = "p17", name = "Bunt",
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), analog = false, digital = true,
+            digitalFormat = DigitalFormat.STACKED, digitalSize = DigitalSize.XL, font = FontStyle.BLACK,
+            rainbow = true, indexStyle = IndexStyle.NONE, accent = col("Violett"),
+            slots = slots(SlotPos.TOP_LEFT to SlotKind.DATE), aodStyle = AodStyle.TIME_ONLY,
+        ),
+        Design(
+            id = "p18", name = "Kunst",
+            photo = PhotoMode.MULTI, photoShape = PhotoShape.FRAME,
+            bgStyle = BgStyle.SOLID, bg1 = col("Schwarz"), analog = false, digital = true,
+            digitalPos = DigitalPos.EDGE, digitalSize = DigitalSize.L, digitalColor = col("Mint"),
+            textColor = col("Mint"), accent = col("Mint"), indexStyle = IndexStyle.NONE,
+            slots = slots(SlotPos.LEFT to SlotKind.DATE, SlotPos.BOTTOM to SlotKind.WEEKDAY),
+            aodStyle = AodStyle.TIME_ONLY,
+        ),
+        Design(
+            id = "p19", name = "Navigator",
+            bgStyle = BgStyle.RADIAL, bg1 = col("Anthrazit"), bg2 = col("Schwarz"), bezel = Bezel.TRACK,
+            indexStyle = IndexStyle.TICKS_60, analog = false, digital = true, digitalSize = DigitalSize.M,
+            digitalExtras = true, accent = col("Mint"), textColor = col("Mint"), slotFrame = SlotFrame.OUTLINE,
+            slots = slots(SlotPos.BOTTOM_LEFT to SlotKind.WEEK, SlotPos.BOTTOM_RIGHT to SlotKind.STEPS),
+            lineTop = LineKind.WEATHER, animSecondsArc = true, aodStyle = AodStyle.FULL,
+        ),
+        Design(
             id = "p10", name = "Regenbogen",
             bgStyle = BgStyle.SWEEP, bg1 = col("Violett"), bg2 = col("Türkis"), pattern = Pattern.RAYS,
             indexStyle = IndexStyle.TICKS_12, handStyle = HandStyle.BATON, secondMode = SecondMode.TICK,
@@ -189,6 +258,13 @@ object Presets {
             animSecondsArc = rnd.nextInt(4) == 0, animOrbit = rnd.nextInt(5) == 0,
             animPulse = rnd.nextInt(5) == 0, animSpinner = rnd.nextInt(6) == 0, animTilt = rnd.nextInt(5) == 0,
             aodStyle = rnd.pick(),
+            slotRing = rnd.nextBoolean(), slotColors = rnd.nextInt(3) == 0,
+            innerTrack = analog && rnd.nextInt(4) == 0,
+            digitalBox = digital && rnd.nextInt(3) == 0,
+            digitalExtras = digital && !analog && rnd.nextInt(3) == 0,
+            rainbow = digital && !analog && rnd.nextInt(5) == 0,
+            arcs = if (rnd.nextInt(3) == 0) ArcPos.entries.map { if (rnd.nextBoolean()) rnd.pick<ArcKind>() else ArcKind.NONE }
+            else List(4) { ArcKind.NONE },
         )
     }
 }

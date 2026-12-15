@@ -1,6 +1,11 @@
 package de.grabermusik.zifferblatt.wff
 
 import de.grabermusik.zifferblatt.model.AodStyle
+import de.grabermusik.zifferblatt.model.ArcKind
+import de.grabermusik.zifferblatt.model.ArcPos
+import de.grabermusik.zifferblatt.model.DigitalPos
+import de.grabermusik.zifferblatt.model.HourMode
+import de.grabermusik.zifferblatt.model.PhotoShape
 import de.grabermusik.zifferblatt.model.Design
 import de.grabermusik.zifferblatt.model.DigitalFormat
 import de.grabermusik.zifferblatt.model.Geo
@@ -42,6 +47,7 @@ object WffBuilder {
     fun requiredImages(d: Design): List<String> {
         val out = mutableListOf("preview", "bg")
         if (usesPhoto(d)) out += "photo_default"
+        if (usesPhoto(d) && d.photoShape != PhotoShape.FULL) out += "photo_mask"
         if (usesAodBackground(d)) out += "bg_aod"
         if (d.animTilt) out += "tilt"
         if (d.animSpinner) out += "spinner"
@@ -81,7 +87,7 @@ object WffBuilder {
   <uses-feature android:name="android.hardware.type.watch" />
   <uses-sdk android:minSdkVersion="33" />
   <application
-      android:label="${escape(label)}"
+      android:label="${escape(Geo.asciiName(label))}"
       android:hasCode="false">
     <meta-data
         android:name="com.google.android.wearable.standalone"
@@ -109,24 +115,7 @@ object WffBuilder {
         }
         sb.append("  <Scene backgroundColor=\"#FF000000\">\n")
 
-        // Foto-Hintergrund: Foto, darüber Abdunklung; "bg" enthält dann nur Muster, Index und Rahmen.
-        if (usesPhoto(d)) {
-            sb.append("    <PartImage x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"photo\">\n")
-            sb.append("      ").append(AMB_HIDE).append("\n")
-            if (d.photo == PhotoMode.MULTI) {
-                sb.append("      <Photos source=\"[CONFIGURATION.photoConfig]\" defaultImageResource=\"photo_default\" ")
-                    .append("change=\"ON_VISIBLE TAP\" changeAfterEvery=\"3\"/>\n")
-            } else {
-                sb.append("      <Photos source=\"[CONFIGURATION.photoConfig]\" defaultImageResource=\"photo_default\" change=\"TAP\"/>\n")
-            }
-            sb.append("    </PartImage>\n")
-            if (d.photoDim != PhotoDim.NONE) {
-                sb.append("    <PartDraw x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"photo_dim\" alpha=\"${d.photoDim.alpha}\">\n")
-                sb.append("      ").append(AMB_HIDE).append("\n")
-                sb.append("      <Rectangle x=\"0\" y=\"0\" width=\"450\" height=\"450\">\n")
-                sb.append("        <Fill color=\"#FF000000\"/>\n      </Rectangle>\n    </PartDraw>\n")
-            }
-        }
+        if (usesPhoto(d) && d.photoShape == PhotoShape.FULL) photoPart(sb, d)
 
         // Hintergrund aktiv / Always-on
         sb.append("    <PartImage x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"bg\">\n")
@@ -137,6 +126,8 @@ object WffBuilder {
             sb.append("      <Variant mode=\"AMBIENT\" target=\"alpha\" value=\"255\"/>\n")
             sb.append("      <Image resource=\"bg_aod\"/>\n    </PartImage>\n")
         }
+
+        if (usesPhoto(d) && d.photoShape != PhotoShape.FULL) photoPart(sb, d)
 
         // Bewegung
         if (d.animTilt) {
@@ -180,6 +171,9 @@ object WffBuilder {
             sb.append("        <Fill color=\"${Geo.hex(d.accent)}\"/>\n")
             sb.append("      </Ellipse>\n    </PartDraw>\n")
         }
+
+        // Randbögen
+        arcs(sb, d, infoAmbient)
 
         // Textzeilen
         line(sb, d, d.lineTop, Geo.LINE_TOP_Y, "line_top", infoAmbient)
@@ -234,7 +228,104 @@ object WffBuilder {
 
     // ---------------------------------------------------------------- Digital
 
+    /** Stundenquelle je nach 12/24-Einstellung; bei "Wie Uhr" beide mit Bedingung. */
+    private fun withHour(sb: StringBuilder, indent: String, d: Design, body: (String, String) -> Unit) {
+        when (d.hourMode) {
+            HourMode.H24 -> body("[HOUR_0_23_Z]", indent)
+            HourMode.H12 -> body("[HOUR_1_12_Z]", indent)
+            HourMode.SYSTEM -> {
+                sb.append("$indent<Group x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"hour_switch\">\n")
+                sb.append("$indent  <Condition>\n$indent    <Expressions>\n")
+                sb.append("$indent      <Expression name=\"is24\"><![CDATA[[IS_24_HOUR_MODE] == 1]]></Expression>\n")
+                sb.append("$indent    </Expressions>\n$indent    <Compare expression=\"is24\">\n")
+                body("[HOUR_0_23_Z]", "$indent      ")
+                sb.append("$indent    </Compare>\n$indent    <Default>\n")
+                body("[HOUR_1_12_Z]", "$indent      ")
+                sb.append("$indent    </Default>\n$indent  </Condition>\n$indent</Group>\n")
+            }
+        }
+    }
+
+    private fun font(d: Design, size: Int, color: Int, bold: Boolean): String =
+        "<Font family=\"${d.font.family}\" size=\"$size\" weight=\"${if (bold) "BOLD" else "NORMAL"}\" " +
+            "slant=\"NORMAL\" color=\"${Geo.hex(color)}\">"
+
+    /** Uhrzeit als gebogener Text am rechten oberen Rand. */
+    private fun edgeTime(sb: StringBuilder, d: Design) {
+        val size = Math.round(d.digitalSize.px * 0.7f)
+        sb.append("    <Group x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"edge_time\">\n")
+        sb.append("      <Variant mode=\"AMBIENT\" target=\"alpha\" value=\"200\"/>\n")
+        withHour(sb, "      ", d) { hour, ind ->
+            sb.append("$ind<PartText x=\"0\" y=\"0\" width=\"450\" height=\"450\">\n")
+            sb.append("$ind  <TextCircular centerX=\"225\" centerY=\"225\" width=\"${450 - size - 24}\" height=\"${450 - size - 24}\" ")
+                .append("startAngle=\"8\" endAngle=\"100\" direction=\"CLOCKWISE\" align=\"START\">\n")
+            sb.append("$ind    ").append(font(d, size, d.digitalColor, d.digitalBold)).append("\n")
+            sb.append("$ind      <Template><![CDATA[%s %s]]><Parameter expression=\"$hour\"/><Parameter expression=\"[MINUTE_Z]\"/></Template>\n")
+            sb.append("$ind    </Font>\n$ind  </TextCircular>\n$ind</PartText>\n")
+        }
+        sb.append("    </Group>\n")
+    }
+
+    /** Jede Ziffer einzeln in eigener Farbe. */
+    private fun rainbowTime(sb: StringBuilder, d: Design) {
+        val size = Geo.digitalFontPx(d)
+        val cy = Geo.digitalCenterY(d.digitalPos)
+        val h = Math.round(size * 1.2f)
+        val adv = Math.round(size * 0.62f)
+        val colors = Geo.rainbowColors
+        // (Quelle, Stelle, x-Mitte, y-Mitte)
+        val stacked = d.digitalFormat == DigitalFormat.STACKED
+        val off = Math.round(size * 0.46f)
+        fun cells(hour: String): List<List<Any>> = if (stacked) listOf(
+            listOf(hour, 0, 225 - adv / 2, cy - off), listOf(hour, 1, 225 + adv / 2, cy - off),
+            listOf("[MINUTE_Z]", 0, 225 - adv / 2, cy + off), listOf("[MINUTE_Z]", 1, 225 + adv / 2, cy + off),
+        ) else listOf(
+            listOf(hour, 0, 225 - adv * 2 + adv / 4, cy), listOf(hour, 1, 225 - adv + adv / 4, cy),
+            listOf("[MINUTE_Z]", 0, 225 + adv - adv / 4, cy), listOf("[MINUTE_Z]", 1, 225 + adv * 2 - adv / 4, cy),
+        )
+        sb.append("    <Group x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"rainbow_time\">\n")
+        sb.append("      <Variant mode=\"AMBIENT\" target=\"alpha\" value=\"200\"/>\n")
+        withHour(sb, "      ", d) { hour, ind ->
+            cells(hour).forEachIndexed { i, c ->
+                val src = c[0] as String
+                val pos = c[1] as Int
+                val x = (c[2] as Int) - adv
+                val y = (c[3] as Int) - h / 2
+                sb.append("$ind<PartText x=\"$x\" y=\"$y\" width=\"${adv * 2}\" height=\"$h\">\n")
+                sb.append("$ind  <Text align=\"CENTER\">\n")
+                sb.append("$ind    ").append(font(d, size, colors[i % colors.size], d.digitalBold)).append("\n")
+                sb.append("$ind      <Template><![CDATA[%s]]><Parameter expression=\"subText($src, $pos, ${pos + 1})\"/></Template>\n")
+                sb.append("$ind    </Font>\n$ind  </Text>\n$ind</PartText>\n")
+            }
+            if (!stacked) {
+                sb.append("$ind<PartText x=\"${225 - adv / 2}\" y=\"${cy - h / 2}\" width=\"$adv\" height=\"$h\">\n")
+                sb.append("$ind  <Text align=\"CENTER\">\n$ind    ").append(font(d, size, d.digitalColor, d.digitalBold)).append("\n")
+                sb.append("$ind      <Template><![CDATA[%s]]><Parameter expression=\"&quot;:&quot;\"/></Template>\n$ind    </Font>\n$ind  </Text>\n$ind</PartText>\n")
+            }
+        }
+        sb.append("    </Group>\n")
+    }
+
+    /** Datum über und Sekunden unter der Digitaluhr. */
+    private fun digitalExtras(sb: StringBuilder, d: Design) {
+        val size = Geo.digitalFontPx(d)
+        val cy = Geo.digitalCenterY(d.digitalPos)
+        val top = cy - Math.round(size * 0.6f) - 26
+        val bottom = cy + Math.round(size * 0.6f) + 2
+        text(sb, "    ", 125, top, 200, 24, 18, d, d.textColor, "%s %s", listOf("[DAY_OF_WEEK_S]", "[DAY]"), 0, "digital_date")
+        text(sb, "    ", 175, bottom, 100, 24, 17, d, d.accent, "%s", listOf("[SECOND_Z]"), 0, "digital_seconds")
+    }
+
     private fun digital(sb: StringBuilder, d: Design) {
+        if (d.digitalPos == DigitalPos.EDGE) {
+            edgeTime(sb, d)
+            return
+        }
+        if (d.digitalExtras) digitalExtras(sb, d)
+        if (d.rainbow && d.digitalFormat != DigitalFormat.HMS) {
+            rainbowTime(sb, d)
+            return
+        }
         val size = Geo.digitalFontPx(d)
         val cy = Geo.digitalCenterY(d.digitalPos)
         val h = Math.round(size * 1.2f)
@@ -304,18 +395,23 @@ object WffBuilder {
         val size = Geo.SLOT_D
         sb.append("    <Group x=\"${Geo.slotX(pos)}\" y=\"${Geo.slotY(pos)}\" width=\"$size\" height=\"$size\" name=\"slot_${pos.ordinal}\">\n")
         sb.append("      <Variant mode=\"AMBIENT\" target=\"alpha\" value=\"$ambientAlpha\"/>\n")
-        if (Geo.hasProgress(kind)) {
+        if (Geo.hasProgress(kind, d)) {
             val expr = when (kind) {
                 SlotKind.STEPS -> "clamp([STEP_PERCENT], 0, 100) * 3.6"
                 SlotKind.BATTERY -> "clamp([BATTERY_PERCENT], 0, 100) * 3.6"
+                SlotKind.HEART -> "clamp([HEART_RATE], 0, 200) / 200 * 360"
+                SlotKind.WEATHER -> "(clamp([WEATHER.TEMPERATURE], -10, 40) + 10) / 50 * 360"
+                SlotKind.DAY_OF_YEAR -> "[DAY_OF_YEAR] / 366 * 360"
+                SlotKind.WEEKDAY -> "[DAY_OF_WEEK] / 7 * 360"
+                SlotKind.DATE -> "[DAY] / 31 * 360"
                 else -> "[SECOND] * 6"
             }
-            progressArc(sb, "      ", d.accent, expr, 0f)
+            progressArc(sb, "      ", Geo.slotColor(kind, d), expr, 0f)
         }
         val hasCaption = kind.caption.isNotEmpty() || kind == SlotKind.DATE
         val valueY = if (hasCaption) 28 else 22
         if (kind == SlotKind.DATE) {
-            text(sb, "      ", 6, 12, size - 12, 20, 14, d, d.accent, "%s", listOf("[DAY_OF_WEEK_S]"), null)
+            text(sb, "      ", 6, 12, size - 12, 20, 14, d, Geo.slotColor(kind, d), "%s", listOf("[DAY_OF_WEEK_S]"), null)
         }
         val (template, params) = when (kind) {
             SlotKind.STEPS -> "%s" to listOf("[STEP_COUNT]")
@@ -394,6 +490,79 @@ object WffBuilder {
         sb.append("          <Image resource=\"[COMPLICATION.MONOCHROMATIC_IMAGE]\"/>\n        </PartImage>\n")
         sb.append("      </Complication>\n")
         sb.append("    </ComplicationSlot>\n")
+    }
+
+    private fun photoPart(sb: StringBuilder, d: Design) {
+        // Foto-Hintergrund: Foto, darüber Abdunklung; "bg" enthält dann nur Muster, Index und Rahmen.
+        val r = photoRect(d)
+        val geo = "x=\"${r[0]}\" y=\"${r[1]}\" width=\"${r[2]}\" height=\"${r[3]}\""
+        sb.append("    <Group x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"photo\">\n")
+        sb.append("      ").append(AMB_HIDE).append("\n")
+        if (d.photoShape != PhotoShape.FULL) {
+            sb.append("      <PartImage $geo renderMode=\"MASK\">\n")
+            sb.append("        <Image resource=\"photo_mask\"/>\n      </PartImage>\n")
+        }
+        sb.append("      <PartImage $geo>\n")
+        if (d.photo == PhotoMode.MULTI) {
+            sb.append("        <Photos source=\"[CONFIGURATION.photoConfig]\" defaultImageResource=\"photo_default\" ")
+                .append("change=\"ON_VISIBLE TAP\" changeAfterEvery=\"3\"/>\n")
+        } else {
+            sb.append("        <Photos source=\"[CONFIGURATION.photoConfig]\" defaultImageResource=\"photo_default\" change=\"TAP\"/>\n")
+        }
+        sb.append("      </PartImage>\n    </Group>\n")
+        if (d.photoShape == PhotoShape.FULL && d.photoDim != PhotoDim.NONE) {
+            sb.append("    <PartDraw x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"photo_dim\" alpha=\"${d.photoDim.alpha}\">\n")
+            sb.append("      ").append(AMB_HIDE).append("\n")
+            sb.append("      <Rectangle x=\"0\" y=\"0\" width=\"450\" height=\"450\">\n")
+            sb.append("        <Fill color=\"#FF000000\"/>\n      </Rectangle>\n    </PartDraw>\n")
+        }
+    }
+
+    // ------------------------------------------------------------- Randbögen
+
+    fun arcValueExpr(kind: ArcKind): String = when (kind) {
+        ArcKind.STEPS -> "clamp([STEP_PERCENT], 0, 100) / 100"
+        ArcKind.HEART -> "clamp([HEART_RATE], 0, 200) / 200"
+        ArcKind.BATTERY -> "clamp([BATTERY_PERCENT], 0, 100) / 100"
+        ArcKind.SECONDS -> "[SECOND] / 60"
+        ArcKind.DAY -> "([HOUR_0_23] * 60 + [MINUTE]) / 1440"
+        ArcKind.NONE -> "0"
+    }
+
+    private fun arcs(sb: StringBuilder, d: Design, ambientAlpha: Int) {
+        ArcPos.entries.forEach { pos ->
+            val kind = d.arc(pos)
+            if (kind == ArcKind.NONE) return@forEach
+            val start = pos.startDeg
+            val span = Geo.ARC_SPAN
+            val color = Geo.arcColor(pos.ordinal, d)
+            sb.append("    <PartDraw x=\"0\" y=\"0\" width=\"450\" height=\"450\" name=\"arc_${pos.ordinal}\">\n")
+            sb.append("      <Variant mode=\"AMBIENT\" target=\"alpha\" value=\"$ambientAlpha\"/>\n")
+            sb.append("      <Arc centerX=\"225\" centerY=\"225\" width=\"${Geo.ARC_D}\" height=\"${Geo.ARC_D}\" startAngle=\"$start\" endAngle=\"${start + span}\">\n")
+            sb.append("        <Stroke color=\"${Geo.hex(color)}\" thickness=\"10\" cap=\"ROUND\"/>\n")
+            sb.append("        <Transform target=\"endAngle\" value=\"$start + $span * ${arcValueExpr(kind)}\"/>\n")
+            sb.append("      </Arc>\n    </PartDraw>\n")
+            if (d.arcLabels) {
+                val mid = Math.toRadians((start + span / 2.0) - 90.0)
+                val cx = Math.round(225 + 166 * Math.cos(mid)).toInt()
+                val cy = Math.round(225 + 166 * Math.sin(mid)).toInt()
+                val (template, params) = when (kind) {
+                    ArcKind.STEPS -> "%s" to listOf("[STEP_COUNT]")
+                    ArcKind.HEART -> "%s" to listOf("[HEART_RATE]")
+                    ArcKind.BATTERY -> "%s%s" to listOf("[BATTERY_PERCENT]", "&quot;%&quot;")
+                    ArcKind.SECONDS -> "%s" to listOf("[SECOND_Z]")
+                    else -> "%s:%s" to listOf("[HOUR_0_23_Z]", "[MINUTE_Z]")
+                }
+                text(sb, "    ", cx - 36, cy - 12, 72, 24, 17, d, color, template, params, ambientAlpha, "arc_label_${pos.ordinal}")
+            }
+        }
+    }
+
+    /** Fläche des Fotos (x, y, Breite, Höhe). */
+    fun photoRect(d: Design): IntArray = when (d.photoShape) {
+        PhotoShape.FULL -> intArrayOf(0, 0, 450, 450)
+        PhotoShape.FRAME -> intArrayOf(150, 92, 150, 210)
+        PhotoShape.CIRCLE -> intArrayOf(95, 95, 260, 260)
     }
 
     // --------------------------------------------------------------- Bausteine
