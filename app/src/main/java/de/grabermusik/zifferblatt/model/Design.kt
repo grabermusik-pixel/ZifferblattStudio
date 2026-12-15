@@ -250,6 +250,20 @@ object Geo {
         else -> false
     }
 
+    /**
+     * Infofelder mit passender System-Quelle werden als App-Feld angelegt: Sie zeigen zuerst den
+     * gewählten Wert und lassen sich auf der Uhr gegen jede andere App tauschen.
+     */
+    fun providerFor(kind: SlotKind): Pair<String, String>? = when (kind) {
+        SlotKind.STEPS -> "STEP_COUNT" to "SHORT_TEXT"
+        SlotKind.HEART -> "HEART_RATE" to "SHORT_TEXT"
+        SlotKind.BATTERY -> "WATCH_BATTERY" to "RANGED_VALUE"
+        SlotKind.DATE -> "DAY_AND_DATE" to "SHORT_TEXT"
+        SlotKind.WEEKDAY -> "DAY_OF_WEEK" to "SHORT_TEXT"
+        SlotKind.NOTIFICATIONS -> "UNREAD_NOTIFICATION_COUNT" to "SHORT_TEXT"
+        else -> null
+    }
+
     /** Farbe eines Infofelds: je Wert eigene Farbe oder die Akzentfarbe. */
     fun slotColor(kind: SlotKind, d: Design): Int {
         if (!d.slotColors) return d.accent

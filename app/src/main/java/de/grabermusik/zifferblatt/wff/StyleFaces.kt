@@ -77,6 +77,13 @@ object StyleFaces {
 
     class SlotEl(val pos: SlotPos) : El(false)
 
+    /** App-Feld als Text: zeigt zuerst [provider], auf der Uhr gegen jede App tauschbar. */
+    class CompEl(
+        val slot: Int, val x: Int, val y: Int, val w: Int, val h: Int,
+        val provider: Pair<String, String>?, val size: Float, val color: Int,
+        val align: String, val weight: String, val font: FontStyle?, val preview: String,
+    ) : El(false)
+
     class BFont(val name: String, val chars: String, val w: Int, val h: Int, val draw: (Canvas, Char, Int) -> Unit)
 
     class Scene(
@@ -266,6 +273,27 @@ object StyleFaces {
         )
     }
 
+    private val STEPS = "STEP_COUNT" to "SHORT_TEXT"
+    private val HEART = "HEART_RATE" to "SHORT_TEXT"
+    private val BATTERY = "WATCH_BATTERY" to "RANGED_VALUE"
+    private val SUN = "SUNRISE_SUNSET" to "SHORT_TEXT"
+    private val DATE = "DAY_AND_DATE" to "SHORT_TEXT"
+    private val UNREAD = "UNREAD_NOTIFICATION_COUNT" to "SHORT_TEXT"
+
+    /** App-Feld, zentriert an (cx, cy). */
+    private fun F(
+        slot: Int, cx: Int, cy: Int, w: Int, size: Float, color: Int, provider: Pair<String, String>?, preview: String,
+        align: String = "CENTER", weight: String = "NORMAL", font: FontStyle? = null,
+    ): CompEl {
+        val h = (size * 1.4f).toInt()
+        val x = when (align) {
+            "START" -> cx
+            "END" -> cx - w
+            else -> cx - w / 2
+        }
+        return CompEl(slot, x, cy - h / 2, w, h, provider, size, color, align, weight, font, preview)
+    }
+
     private fun full(name: String, aod: Boolean = false, angle: Anim? = null, dx: Anim? = null, dy: Anim? = null, alpha: Anim? = null, draw: (Canvas) -> Unit) =
         ImgEl(name, 0, 0, S, S, aod, angle, dx, dy, alpha, draw)
 
@@ -342,6 +370,7 @@ object StyleFaces {
         }
         els += T(196, 228, 254, 200f, d.digitalColor, "%s", listOf("[MINUTE_Z]"), "08", weight = "THIN", align = "START", aod = true)
         els += T(225, 350, 330, 44f, d.textColor, "%s", listOf("[DAY_OF_WEEK_F]"), "DIENSTAG", weight = "LIGHT", upper = true)
+        els += F(1, 225, 396, 160, 22f, d.textColor, null, "")
         return Scene(bg, black, els)
     }
 
@@ -362,10 +391,10 @@ object StyleFaces {
         els += T(225, 92, 220, 30f, d.textColor, "%s %s", listOf("[MONTH_S]", "[DAY]"), "Dez 15")
         els += HourEl { is24 -> listOf(T(225, 158, 220, 120f, d.digitalColor, "%s", listOf(hour(is24)), "10", weight = "MEDIUM", aod = true)) }
         els += T(225, 296, 220, 120f, d.digitalColor, "%s", listOf("[MINUTE_Z]"), "08", weight = "MEDIUM", aod = true)
-        els += T(98, 196, 110, 24f, d.textColor, "%s%s", listOf("[BATTERY_PERCENT]", PCT), "86%")
-        els += T(352, 196, 110, 24f, d.textColor, "%s°", listOf("[WEATHER.TEMPERATURE]"), "4°")
-        els += T(98, 256, 110, 24f, d.textColor, "%s", listOf("[STEP_COUNT]"), "6412")
-        els += T(352, 256, 110, 24f, d.textColor, "♥ %s", listOf("[HEART_RATE]"), "♥ 72")
+        els += F(1, 98, 196, 120, 24f, d.textColor, BATTERY, "86%")
+        els += F(2, 352, 196, 120, 24f, d.textColor, SUN, "18:49")
+        els += F(3, 98, 256, 120, 24f, d.textColor, STEPS, "6412")
+        els += F(4, 352, 256, 120, 24f, d.textColor, HEART, "72")
         els += T(225, 368, 160, 26f, d.textColor, "%s", listOf("[DAY_OF_WEEK_S]"), "DI", upper = true)
         return Scene(bg, black, els)
     }
@@ -382,9 +411,9 @@ object StyleFaces {
         els += HourEl { is24 ->
             listOf(T(275, 140, 260, 46f, d.textColor, "%s:%s", listOf(hour(is24), "[MINUTE_Z]"), "10:08", bitmap = "dots", aod = true))
         }
-        els += T(240, 272, 200, 24f, d.textColor, "%s Schritte", listOf("[STEP_COUNT]"), "1213 Schritte", align = "START", font = FontStyle.MONO)
-        els += T(240, 312, 200, 24f, d.textColor, "%s %s", listOf("[DAY]", "[DAY_OF_WEEK_S]"), "15 Di", align = "START", font = FontStyle.MONO)
-        els += T(240, 352, 200, 24f, d.textColor, "%s%s", listOf("[BATTERY_PERCENT]", PCT), "63%", align = "START", font = FontStyle.MONO)
+        els += F(1, 240, 272, 190, 24f, d.textColor, STEPS, "1213", align = "START", font = FontStyle.MONO)
+        els += F(2, 240, 312, 190, 24f, d.textColor, DATE, "15 Di", align = "START", font = FontStyle.MONO)
+        els += F(3, 240, 352, 190, 24f, d.textColor, BATTERY, "63%", align = "START", font = FontStyle.MONO)
         els += full("minute_dot", aod = true, angle = Anim("([MINUTE] + $sec / 60) * 6", 51f)) { c ->
             c.drawCircle(C, 40f, 15f, fill(d.secondColor))
         }
@@ -428,6 +457,7 @@ object StyleFaces {
             }
         }
         els += T(300, 228, 120, 30f, d.textColor, "%s. %s", listOf("[DAY]", "[MONTH_S]"), "15. Dez", font = FontStyle.SERIF)
+        els += F(1, 225, 330, 150, 24f, d.textColor, null, "", font = FontStyle.SERIF)
         els += HandsEl(lineHand(d.handColor, 5f, 105f), lineHand(d.handColor, 4f, 195f), lineHand(d.handColor, 2f, 210f, 30f), d.motion)
         els += cap(d.handColor, ring = true, r = 10f, inner = d.bg1)
         return Scene(bg, black, els, clock = "ANALOG")
@@ -446,11 +476,11 @@ object StyleFaces {
         els += T(266, 300, 60, 34f, d.digitalColor, "%s", listOf("[SECOND_Z]"), "44", weight = "BOLD")
         els += T(225, 372, 260, 30f, d.digitalColor, "%s, %s. %s", listOf("[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"), "Di, 15. Dez", weight = "MEDIUM")
         els += T(68, 208, 80, 30f, 0xFFFF5A5A.toInt(), "♥", emptyList(), "♥")
-        els += T(68, 246, 80, 28f, d.digitalColor, "%s", listOf("[HEART_RATE]"), "97")
+        els += F(1, 68, 246, 90, 28f, d.digitalColor, HEART, "97")
         els += T(68, 274, 80, 18f, d.digitalColor, "bpm", emptyList(), "bpm")
-        els += T(335, 112, 100, 28f, dark, "%s%s", listOf("[BATTERY_PERCENT]", PCT), "48%")
-        els += T(298, 214, 90, 28f, dark, "%s°", listOf("[WEATHER.TEMPERATURE]"), "4°")
-        els += T(385, 250, 90, 26f, dark, "%s", listOf("[STEP_COUNT]"), "7513")
+        els += F(2, 335, 112, 110, 28f, dark, BATTERY, "48%")
+        els += F(3, 298, 214, 100, 28f, dark, SUN, "18:49")
+        els += F(4, 385, 250, 90, 26f, dark, STEPS, "7513")
         return Scene(bg, black, els)
     }
 
@@ -485,8 +515,8 @@ object StyleFaces {
             listOf(T(94, 228, 120, 32f, d.textColor, "%s:%s", listOf(hour(is24), "[MINUTE_Z]"), "12:32", font = FontStyle.MONO, aod = true))
         }
         els += T(356, 228, 120, 32f, d.textColor, "%s %s", listOf("[DAY_OF_WEEK_S]", "[DAY]"), "DI 15", font = FontStyle.MONO, upper = true)
-        els += T(225, 118, 120, 28f, d.textColor, "%s%s", listOf("[BATTERY_PERCENT]", PCT), "86%")
-        els += T(225, 340, 140, 28f, d.textColor, "%s", listOf("[STEP_COUNT]"), "6412")
+        els += F(1, 225, 118, 130, 28f, d.textColor, BATTERY, "86%")
+        els += F(2, 225, 340, 140, 28f, d.textColor, STEPS, "6412")
         els += HandsEl(lineHand(d.handColor, 5f, 118f, 14f), lineHand(d.handColor, 5f, 172f, 14f), lineHand(d.secondColor, 2f, 190f, 40f), d.motion)
         return Scene(bg, black, els, clock = "ANALOG")
     }
@@ -512,6 +542,7 @@ object StyleFaces {
             }
         }
         els += T(225, 150, 200, 26f, d.textColor, "%s %s", listOf("[DAY_OF_WEEK_S]", "[DAY]"), "Di 15")
+        els += F(1, 225, 300, 150, 24f, d.textColor, null, "")
         fun tipHand(len: Float, w: Float): (Canvas) -> Unit = { c ->
             c.drawLine(HAND_W / 2f, C + 20f, HAND_W / 2f, C - len * 0.62f, stroke(0xFF3A3A3A.toInt(), w))
             c.drawLine(HAND_W / 2f, C - len * 0.62f, HAND_W / 2f, C - len, stroke(d.handColor, w))
@@ -541,6 +572,7 @@ object StyleFaces {
         els += full("ring1", angle = Anim("-($sec) * 1", -32f)) { c -> ring(c, 122f, 42f, 96f) }
         els += full("ring2", angle = Anim("$sec * 2", 64f)) { c -> ring(c, 76f, 26f, 60f) }
         els += full("ring3", angle = Anim("-($sec) * 4", -128f)) { c -> ring(c, 46f, 15f, 0f) }
+        els += F(1, 225, 292, 110, 18f, d.handColor, null, "")
         els += full("vignette") { c ->
             c.drawCircle(C, C, 70f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = RadialGradient(C, C, 70f, intArrayOf(Color.BLACK, a(Color.BLACK, 120), a(Color.BLACK, 0)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
@@ -568,12 +600,12 @@ object StyleFaces {
         els += T(212, 330, 200, 120f, d.secondColor, "%s", listOf("[MINUTE_Z]"), "15", weight = "MEDIUM", aod = true)
         els += ImgEl("pulse_dot", 52, 196, 18, 18, alpha = Anim("140 + 115 * sin($sec * 3.14)", 255f)) { c -> c.drawCircle(9f, 9f, 8f, fill(0xFFFF8A3D.toInt())) }
         els += T(102, 188, 100, 18f, a(d.textColor, 170), "Schritte", emptyList(), "Schritte")
-        els += T(102, 216, 100, 26f, d.textColor, "%s", listOf("[STEP_COUNT]"), "3412")
+        els += F(1, 102, 216, 110, 26f, d.textColor, STEPS, "3412")
         els += T(108, 292, 80, 30f, 0xFFFF4D4D.toInt(), "♥", emptyList(), "♥")
-        els += T(108, 326, 80, 26f, d.textColor, "%s", listOf("[HEART_RATE]"), "55")
+        els += F(2, 108, 326, 90, 26f, d.textColor, HEART, "55")
         els += SlotEl(SlotPos.RIGHT)
         els += T(350, 300, 80, 18f, a(d.textColor, 170), "Neu", emptyList(), "Neu")
-        els += T(350, 328, 80, 26f, d.textColor, "%s", listOf("[UNREAD_NOTIFICATION_COUNT]"), "1")
+        els += F(3, 350, 328, 90, 26f, d.textColor, UNREAD, "1")
         return Scene(bg, black, els)
     }
 
@@ -606,7 +638,7 @@ object StyleFaces {
         els += T(262, 302, 280, 230f, d.digitalColor, "%s", listOf("[MINUTE_Z]"), "08", weight = "BLACK", width = "CONDENSED", italic = true, aod = true)
         els += T(335, 155, 90, 34f, d.textColor, "%s", listOf("[DAY]"), "15")
         els += T(335, 190, 90, 22f, d.textColor, "%s", listOf("[MONTH_S]"), "Dez")
-        els += T(130, 320, 110, 30f, d.textColor, "%s%s", listOf("[BATTERY_PERCENT]", PCT), "86%")
+        els += F(1, 130, 320, 120, 30f, d.textColor, BATTERY, "86%")
         return Scene(bg, black, els)
     }
 
@@ -658,9 +690,9 @@ object StyleFaces {
         }
         els += T(112, 318, 50, 22f, ink, "%s", listOf("[DAY]"), "15", bitmap = "lcd")
         els += T(180, 318, 70, 22f, ink, "%s", listOf("[SECOND_Z]"), "16", bitmap = "lcd")
-        els += T(238, 268, 130, 18f, ink, "STP %s", listOf("[STEP_COUNT]"), "STP 3245", align = "START", font = FontStyle.MONO)
-        els += T(238, 293, 130, 18f, ink, "BPM %s", listOf("[HEART_RATE]"), "BPM 85", align = "START", font = FontStyle.MONO)
-        els += T(238, 318, 130, 18f, ink, "AKKU %s%s", listOf("[BATTERY_PERCENT]", PCT), "AKKU 86%", align = "START", font = FontStyle.MONO)
+        els += F(1, 238, 268, 130, 18f, ink, STEPS, "3245", align = "START", font = FontStyle.MONO)
+        els += F(2, 238, 293, 130, 18f, ink, HEART, "85", align = "START", font = FontStyle.MONO)
+        els += F(3, 238, 318, 130, 18f, ink, BATTERY, "86%", align = "START", font = FontStyle.MONO)
         els += T(225, 372, 120, 20f, ink, "%s.%s.", listOf("[DAY_Z]", "[MONTH_Z]"), "15.12.", font = FontStyle.MONO)
         els += T(225, 397, 120, 16f, ink, "%s", listOf("[DAY_OF_WEEK_F]"), "DIENSTAG", upper = true, weight = "BOLD")
         return Scene(bg, black, els, listOf(LCD))
@@ -685,6 +717,7 @@ object StyleFaces {
         els += T(266, 200, 120, 64f, d.digitalColor, "%s", listOf("[MINUTE_Z]"), "08", weight = "LIGHT", align = "START", aod = true)
         els += T(268, 250, 100, 30f, d.digitalColor, "%s", listOf("[SECOND_Z]"), "32", weight = "LIGHT", align = "START")
         els += T(225, 305, 260, 30f, d.textColor, "%s %s. %s", listOf("[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"), "Di 15. Dez")
+        els += F(1, 225, 345, 160, 22f, d.textColor, null, "")
         return Scene(bg, black, els)
     }
 
@@ -723,6 +756,7 @@ object StyleFaces {
                 weight = "BLACK", width = "CONDENSED", aodOnly = true)
         }
         els += T(169, 92, 110, 34f, contrast(colors[1]), "%s°", listOf("[WEATHER.TEMPERATURE]"), "4°", weight = "BOLD", width = "CONDENSED")
+        els += F(1, 62, 112, 90, 22f, contrast(d.bg2), null, "", weight = "BOLD")
         els += T(281, 80, 112, 30f, contrast(colors[2]), "%s %s", listOf("[DAY]", "[MONTH_S]"), "15 DEZ", weight = "BOLD", width = "CONDENSED", upper = true)
         els += T(281, 112, 112, 24f, contrast(colors[2]), "%s", listOf("[DAY_OF_WEEK_S]"), "DI", weight = "BOLD", upper = true)
         els += ArcEl(281, 368, 70, 0f, Anim("clamp([BATTERY_PERCENT], 0, 100) * 3.6", 310f), contrast(colors[2]), 6f)
@@ -756,7 +790,7 @@ object StyleFaces {
         }
         els += T(112, 128, 76, 30f, g, "%s", listOf("[BATTERY_PERCENT]"), "86", bitmap = "lcd")
         els += T(225, 128, 120, 30f, g, "%s.%s", listOf("[DAY_Z]", "[MONTH_Z]"), "15.12", bitmap = "lcd")
-        els += T(338, 128, 76, 30f, g, "%s", listOf("[UNREAD_NOTIFICATION_COUNT]"), "15", bitmap = "lcd")
+        els += F(1, 338, 128, 78, 24f, g, UNREAD, "15", weight = "BOLD")
         els += T(82, 229, 60, 20f, g, "%s", listOf("[MONTH_S]"), "DEZ", weight = "BOLD", upper = true)
         els += HourEl { is24 -> listOf(T(216, 229, 186, 46f, g, "%s:%s", listOf(hour(is24), "[MINUTE_Z]"), "08:06", bitmap = "lcd", aod = true)) }
         els += T(351, 229, 60, 34f, g, "%s", listOf("[SECOND_Z]"), "45", bitmap = "lcd")
@@ -775,12 +809,12 @@ object StyleFaces {
         }
         val els = mutableListOf<El>()
         els += ArcEl(225, 225, 316, 0f, Anim("([MINUTE] + $sec / 60) * 6", 51f), d.accent, 112f, round = false)
-        els += T(225, 150, 110, 24f, d.textColor, "%s%s", listOf("[BATTERY_PERCENT]", PCT), "86%")
+        els += F(1, 225, 150, 120, 24f, d.textColor, BATTERY, "86%")
         els += HourEl { is24 -> listOf(T(200, 228, 200, 140f, d.digitalColor, "%s", listOf(hour(is24)), "10", weight = "BOLD", aod = true)) }
         els += T(322, 228, 60, 22f, d.textColor, "%s", listOf("[DAY_OF_WEEK_S]"), "DI", upper = true)
         els += T(380, 228, 70, 40f, d.digitalColor, "%s", listOf("[DAY]"), "21")
         els += T(225, 318, 120, 16f, a(d.textColor, 180), "Schritte", emptyList(), "Schritte")
-        els += T(225, 346, 140, 32f, d.digitalColor, "%s", listOf("[STEP_COUNT]"), "0")
+        els += F(2, 225, 346, 150, 32f, d.digitalColor, STEPS, "0")
         els += HandsEl(null, null, lineHand(d.secondColor, 2.5f, 205f), d.motion)
         return Scene(bg, { c -> c.drawColor(Color.BLACK); ticks(c, a(d.accent, 150), 202f, 210f, 190f, 1.4f, 3f) }, els, clock = "ANALOG")
     }
@@ -822,6 +856,7 @@ object StyleFaces {
         }
         els += row(272, minOffs, sizesM, minSlide, { k -> "([MINUTE] + $k + 60) % 60" }, { k -> "%02d".format((37 + k + 60) % 60) }, true, true)
         els += T(225, 340, 260, 28f, d.textColor, "%s %s. %s", listOf("[DAY_OF_WEEK_S]", "[DAY]", "[MONTH_S]"), "DO 10. SEPT", weight = "BOLD", upper = true)
+        els += F(1, 225, 392, 160, 22f, d.textColor, null, "")
         return Scene(bg, black, els)
     }
 
@@ -841,6 +876,7 @@ object StyleFaces {
         els += T(225, 292, 240, 110f, d.digitalColor, "%s", listOf("[MINUTE_Z]"), "30", bitmap = "dots", aod = true)
         els += T(358, 228, 70, 34f, a(d.textColor, 200), "%s", listOf("[SECOND_Z]"), "32", bitmap = "dots")
         els += T(225, 380, 120, 26f, a(d.textColor, 200), "%s", listOf("[DAY]"), "15", bitmap = "dots")
+        els += F(1, 92, 228, 90, 22f, d.textColor, null, "")
         return Scene(bg, { c -> c.drawColor(Color.BLACK); dotsBg(c) }, els, listOf(DOTS))
     }
 
@@ -862,6 +898,7 @@ object StyleFaces {
                 label(c, h.toString(), x, y, 30f, d.textColor)
             }
         }
+        els += F(1, 225, 300, 130, 22f, d.textColor, null, "")
         els += HandsEl(lineHand(d.handColor, 5f, 55f), lineHand(d.secondColor, 4f, 210f, 0f), null, d.motion)
         els += cap(d.handColor, ring = true, r = 9f, inner = d.secondColor)
         return Scene(bg, black, els, clock = "ANALOG")
@@ -1035,6 +1072,11 @@ object StyleFaces {
                 }
             }
             is SlotEl -> WffBuilder.roundComplication(sb, d, el.pos, 0)
+            is CompEl -> WffBuilder.textComplication(
+                sb, ind, "f${el.slot}", "feld_${el.slot}", el.x, el.y, el.w, el.h, el.provider,
+                "family=\"${el.font?.wffFamily ?: "SYNC_TO_DEVICE"}\" weight=\"${el.weight}\" width=\"NORMAL\" slant=\"NORMAL\"",
+                el.size, el.color, el.align, 0,
+            )
         }
     }
 
@@ -1086,6 +1128,9 @@ object StyleFaces {
                     c.drawCircle(cx, cy, 40f, fill(0xFF1E1E1E.toInt()))
                     label(c, "APP", cx, cy - 12f, 14f, d.accent)
                     label(c, "12", cx, cy + 10f, 24f, d.textColor)
+                }
+                is CompEl -> if (el.preview.isNotEmpty()) {
+                    previewText(c, TxtEl(el.x, el.y, el.w, el.h, el.size, el.color, "", emptyList(), el.preview, el.align, el.weight, font = el.font), fonts)
                 }
                 is HourEl -> Unit
             }

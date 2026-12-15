@@ -356,9 +356,9 @@ object FaceRenderer {
                     SlotFrame.OUTLINE -> c.drawCircle(cx, cy, 40f, stroke(alpha(d.textColor, 110), 2f))
                     SlotFrame.FILLED -> c.drawCircle(cx, cy, 41f, fill(0x70000000))
                 }
-                if (Geo.hasProgress(kind, d)) c.drawCircle(cx, cy, 38f, stroke(alpha(Geo.slotColor(kind, d), 60), 5f))
+                if (Geo.hasProgress(kind, d) && Geo.providerFor(kind) == null) c.drawCircle(cx, cy, 38f, stroke(alpha(Geo.slotColor(kind, d), 60), 5f))
             }
-            if (kind.caption.isNotEmpty() && kind != SlotKind.COMPLICATION) {
+            if (kind.caption.isNotEmpty() && kind != SlotKind.COMPLICATION && Geo.providerFor(kind) == null) {
                 val p = textPaint(if (ambient) AOD_GRAY else Geo.slotColor(kind, d), 11f, d.font, bold = true)
                 drawCentered(c, kind.caption, cx, cy - 21f, p)
             }

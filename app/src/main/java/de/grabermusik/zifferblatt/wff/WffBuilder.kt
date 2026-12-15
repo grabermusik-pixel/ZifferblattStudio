@@ -73,6 +73,7 @@ object WffBuilder {
         }
         sb.append("  <string name=\"slot_line_top\">Zeile oben</string>\n")
         sb.append("  <string name=\"slot_line_bottom\">Zeile unten</string>\n")
+        for (i in 1..6) sb.append("  <string name=\"feld_$i\">Feld $i</string>\n")
         sb.append("</resources>\n")
         return sb.toString()
     }
@@ -190,8 +191,30 @@ object WffBuilder {
             when (val kind = d.slot(pos)) {
                 SlotKind.EMPTY -> Unit
                 SlotKind.COMPLICATION -> roundComplication(sb, d, pos, infoAmbient)
-                else -> dataSlot(sb, d, pos, kind, infoAmbient)
+                else -> {
+                    val prov = Geo.providerFor(kind)
+                    if (prov != null) roundComplication(sb, d, pos, infoAmbient, prov, Geo.slotColor(kind, d))
+                    else dataSlot(sb, d, pos, kind, infoAmbient)
+                }
             }
+        }
+
+        // Ohne App-Feld ließe sich das Zifferblatt auf der Uhr nicht anpassen: dann ein leeres Feld anbieten.
+        val hasAppField = d.lineTop == LineKind.COMPLICATION || d.lineBottom == LineKind.COMPLICATION ||
+            SlotPos.entries.any { d.slot(it) == SlotKind.COMPLICATION || Geo.providerFor(d.slot(it)) != null }
+        if (!hasAppField) {
+            val free = listOf(SlotPos.BOTTOM, SlotPos.TOP, SlotPos.LEFT, SlotPos.RIGHT).firstOrNull { d.slot(it) == SlotKind.EMPTY }
+                ?: SlotPos.BOTTOM
+            val cx = Geo.slotCenterX(free).toInt()
+            val cy = when {
+                free == SlotPos.BOTTOM && d.lineBottom == LineKind.NONE -> 360
+                free == SlotPos.TOP && d.lineTop == LineKind.NONE -> 90
+                else -> Geo.slotCenterY(free).toInt()
+            }
+            textComplication(
+                sb, "    ", "f1", "feld_1", cx - 70, cy - 16, 140, 32, null,
+                Geo.fontAttrs(d.font, false), 22f, d.textColor, "CENTER", 0,
+            )
         }
 
         // Digitaluhr
@@ -435,15 +458,19 @@ object WffBuilder {
         sb.append("    </Group>\n")
     }
 
-    internal fun roundComplication(sb: StringBuilder, d: Design, pos: SlotPos, ambientAlpha: Int) {
+    internal fun roundComplication(
+        sb: StringBuilder, d: Design, pos: SlotPos, ambientAlpha: Int,
+        fixedProvider: Pair<String, String>? = null, color: Int = d.accent,
+    ) {
         val size = Geo.SLOT_D
-        val provider = defaultProviders[pos.ordinal % defaultProviders.size]
+        val provider = fixedProvider?.first ?: defaultProviders[pos.ordinal % defaultProviders.size]
+        val providerType = fixedProvider?.second ?: "SHORT_TEXT"
         val tint = Geo.hex(d.textColor)
         sb.append("    <ComplicationSlot x=\"${Geo.slotX(pos)}\" y=\"${Geo.slotY(pos)}\" width=\"$size\" height=\"$size\" ")
             .append("slotId=\"${pos.ordinal}\" displayName=\"slot_${pos.ordinal}\" ")
             .append("supportedTypes=\"SHORT_TEXT RANGED_VALUE GOAL_PROGRESS SMALL_IMAGE MONOCHROMATIC_IMAGE EMPTY\">\n")
         sb.append("      <Variant mode=\"AMBIENT\" target=\"alpha\" value=\"$ambientAlpha\"/>\n")
-        sb.append("      <DefaultProviderPolicy defaultSystemProvider=\"$provider\" defaultSystemProviderType=\"SHORT_TEXT\"/>\n")
+        sb.append("      <DefaultProviderPolicy defaultSystemProvider=\"$provider\" defaultSystemProviderType=\"$providerType\"/>\n")
         sb.append("      <BoundingOval x=\"0\" y=\"0\" width=\"$size\" height=\"$size\" outlinePadding=\"2\"/>\n")
 
         // Kurztext: Symbol + Text, Titel + Text oder nur Text
@@ -522,6 +549,60 @@ object WffBuilder {
             sb.append("      <Rectangle x=\"0\" y=\"0\" width=\"450\" height=\"450\">\n")
             sb.append("        <Fill color=\"#FF000000\"/>\n      </Rectangle>\n    </PartDraw>\n")
         }
+    }
+
+    /**
+     * Rechteckiges App-Feld, das den Wert als Text zeigt (für die fertigen Stile).
+     * [provider] null = Feld ist zunächst leer und wird auf der Uhr belegt.
+     */
+    internal fun textComplication(
+        sb: StringBuilder, ind: String, slotId: String, label: String,
+        x: Int, y: Int, w: Int, h: Int, provider: Pair<String, String>?,
+        fontAttrs: String, size: Float, color: Int, align: String, ambientAlpha: Int,
+    ) {
+        val font = "<Font $fontAttrs size=\"$size\" color=\"${Geo.hex(color)}\">"
+        fun txt(i: String, tpl: String, params: List<String>, tx: Int = 0, tw: Int = w) {
+            sb.append("$i<PartText x=\"$tx\" y=\"0\" width=\"$tw\" height=\"$h\">\n")
+            sb.append("$i  <Text align=\"$align\" ellipsis=\"TRUE\">\n$i    $font<Template><![CDATA[$tpl]]>")
+            params.forEach { sb.append("<Parameter expression=\"$it\"/>") }
+            sb.append("</Template></Font>\n$i  </Text>\n$i</PartText>\n")
+        }
+        sb.append("$ind<ComplicationSlot x=\"$x\" y=\"$y\" width=\"$w\" height=\"$h\" slotId=\"$slotId\" displayName=\"$label\" ")
+            .append("supportedTypes=\"SHORT_TEXT RANGED_VALUE GOAL_PROGRESS LONG_TEXT MONOCHROMATIC_IMAGE EMPTY\">\n")
+        sb.append("$ind  <Variant mode=\"AMBIENT\" target=\"alpha\" value=\"$ambientAlpha\"/>\n")
+        val (p, t) = provider ?: ("EMPTY" to "EMPTY")
+        sb.append("$ind  <DefaultProviderPolicy defaultSystemProvider=\"$p\" defaultSystemProviderType=\"$t\"/>\n")
+        sb.append("$ind  <BoundingRoundBox x=\"0\" y=\"0\" width=\"$w\" height=\"$h\" cornerRadius=\"${h / 2}\" outlinePadding=\"2\"/>\n")
+        val tint = Geo.hex(color)
+        val icon = (h * 0.8f).toInt()
+        // Kurztext: mit Symbol (Symbol + Text), mit Titel (Text + Titel) oder nur Text
+        sb.append("$ind  <Complication type=\"SHORT_TEXT\">\n$ind    <Condition>\n$ind      <Expressions>\n")
+        sb.append("$ind        <Expression name=\"hasIcon\"><![CDATA[[COMPLICATION.MONOCHROMATIC_IMAGE] != null]]></Expression>\n")
+        sb.append("$ind        <Expression name=\"hasTitle\"><![CDATA[[COMPLICATION.TITLE] != null]]></Expression>\n")
+        sb.append("$ind      </Expressions>\n$ind      <Compare expression=\"hasIcon\">\n")
+        val iconX = when (align) { "START" -> 0; "END" -> w - icon; else -> 0 }
+        val textX = when (align) { "START" -> icon + 4; else -> 0 }
+        val textW = when (align) { "START", "END" -> w - icon - 4; else -> w }
+        if (align != "CENTER") {
+            sb.append("$ind        <PartImage x=\"$iconX\" y=\"${(h - icon) / 2}\" width=\"$icon\" height=\"$icon\" tintColor=\"$tint\">\n")
+            sb.append("$ind          <Image resource=\"[COMPLICATION.MONOCHROMATIC_IMAGE]\"/>\n$ind        </PartImage>\n")
+        }
+        txt("$ind        ", "%s", listOf("[COMPLICATION.TEXT]"), textX, textW)
+        sb.append("$ind      </Compare>\n$ind      <Compare expression=\"hasTitle\">\n")
+        txt("$ind        ", "%s %s", listOf("[COMPLICATION.TEXT]", "[COMPLICATION.TITLE]"))
+        sb.append("$ind      </Compare>\n$ind      <Default>\n")
+        txt("$ind        ", "%s", listOf("[COMPLICATION.TEXT]"))
+        sb.append("$ind      </Default>\n$ind    </Condition>\n$ind  </Complication>\n")
+        for (type in listOf("RANGED_VALUE", "GOAL_PROGRESS", "LONG_TEXT")) {
+            sb.append("$ind  <Complication type=\"$type\">\n")
+            txt("$ind    ", "%s", listOf("[COMPLICATION.TEXT]"))
+            sb.append("$ind  </Complication>\n")
+        }
+        sb.append("$ind  <Complication type=\"MONOCHROMATIC_IMAGE\">\n")
+        val ix = when (align) { "START" -> 0; "END" -> w - icon; else -> (w - icon) / 2 }
+        sb.append("$ind    <PartImage x=\"$ix\" y=\"${(h - icon) / 2}\" width=\"$icon\" height=\"$icon\" tintColor=\"$tint\">\n")
+        sb.append("$ind      <Image resource=\"[COMPLICATION.MONOCHROMATIC_IMAGE]\"/>\n$ind    </PartImage>\n$ind  </Complication>\n")
+        sb.append("$ind</ComplicationSlot>\n")
     }
 
     // ------------------------------------------------------------- Randbögen
